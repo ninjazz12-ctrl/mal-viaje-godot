@@ -300,9 +300,11 @@ func _test_act1_flow() -> void:
 	assert(not streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 3, "Si el jugador mantiene el centro no debe caerse la pizza por posición Z")
 	streets._collect_medkit()
 	assert(root.get_node("GameState").body.bandages == 3, "Botiquín en calles debe sumar insumos")
-	streets._balance = 0.99
+	assert(streets.DROP_BALANCE_LIMIT <= 0.50 and streets.DROP_BALANCE_LIMIT > streets.SAFE_BALANCE_LIMIT, "El margen fuera del rectángulo verde debe ser estrecho")
+	assert(streets.hud._balance_danger_left != null and streets.hud._balance_danger_right != null, "La barra de equilibrio debe mostrar zonas rojas de caída junto al rectángulo verde")
+	streets._balance = streets.DROP_BALANCE_LIMIT + 0.01
 	streets._physics_process(0.016)
-	assert(streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 2, "Al salirse del equilibrio debe caer la pizza")
+	assert(streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 2, "Al salirse apenas del rectángulo verde hasta el umbral debe caer la pizza")
 	assert(streets.fallen_pizza.visible, "La pizza caída debe aparecer en la calle")
 	assert(streets.player.strafe_enabled, "Strafe debe reactivarse tras caer la pizza")
 	streets.queue_free()

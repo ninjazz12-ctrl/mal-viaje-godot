@@ -70,6 +70,7 @@ const HANDS_TEXTURES: Dictionary = {
 @onready var center_meter: PanelContainer = $CenterMeter
 @onready var meter_title_label: Label = $CenterMeter/Margin/VBox/MeterTitleLabel
 @onready var balance_track: ColorRect = $CenterMeter/Margin/VBox/BalanceTrack
+@onready var balance_safe_zone: ColorRect = $CenterMeter/Margin/VBox/BalanceTrack/SafeZone
 @onready var balance_needle: ColorRect = $CenterMeter/Margin/VBox/BalanceTrack/BalanceNeedle
 @onready var qte_player_bar: ProgressBar = $CenterMeter/Margin/VBox/QtePlayerBar
 @onready var qte_police_box: VBoxContainer = $CenterMeter/Margin/VBox/QtePoliceBox
@@ -122,6 +123,12 @@ var _hands_tremble: float = 0.0
 var _meter_base_offset_left: float = -210.0
 var _meter_base_offset_right: float = 210.0
 var _meter_base_offset_top: float = 104.0
+var _balance_safe_limit: float = 0.35
+var _balance_drop_limit: float = 0.48
+var _balance_danger_left: ColorRect
+var _balance_danger_right: ColorRect
+var _balance_limit_line_l: ColorRect
+var _balance_limit_line_r: ColorRect
 var _achievement_panel: PanelContainer
 var _achievement_title: Label
 var _achievement_desc: Label
@@ -150,6 +157,7 @@ func _ready() -> void:
 	_meter_base_offset_left = center_meter.offset_left
 	_meter_base_offset_right = center_meter.offset_right
 	_meter_base_offset_top = center_meter.offset_top
+	_build_balance_danger_zones()
 	_build_achievement_banner()
 	_build_ring_qte_ui()
 
@@ -435,33 +443,38 @@ func set_screen_cracks(alpha: float) -> void:
 		crack_overlay.queue_redraw()
 
 
-func show_balance_meter(title: String = "EQUILIBRIO DE PIZZAS (A / D)") -> void:
+func show_balance_meter(title: String = "EQUILIBRIO DE PIZZAS (A / D)", safe_limit: float = 0.35, drop_limit: float = 0.48) -> void:
+	_balance_safe_limit = clampf(safe_limit, 0.12, 0.85)
+	_balance_drop_limit = clampf(drop_limit, _balance_safe_limit + 0.04, 0.98)
 	meter_title_label.text = title
 	meter_title_label.add_theme_color_override("font_color", Color.WHITE)
 	balance_track.visible = true
 	qte_player_bar.visible = false
 	qte_police_box.visible = false
 	center_meter.visible = true
+	_refresh_balance_zones()
 	update_balance_meter(0.0, 0.0)
 
 
 func update_balance_meter(normalized_value: float, danger_level: float = 0.0) -> void:
 	# normalized_value en [-1.0, 1.0]: mueve la aguja dentro de BalanceTrack.
+	_refresh_balance_zones()
 	var clamped: float = clampf(normalized_value, -1.0, 1.0)
-	var track_w: float = maxf(balance_track.size.x, 320.0)
+	var track_w: float = maxf(balance_track.size.x, balance_track.custom_minimum_size.x)
 	var needle_w: float = balance_needle.size.x
 	var center_x: float = (track_w - needle_w) * 0.5
 	balance_needle.position.x = center_x + clamped * (track_w * 0.45)
 
 	var abs_v: float = absf(clamped)
-	if abs_v >= 0.72:
+	var warn_red_at: float = lerpf(_balance_safe_limit, _balance_drop_limit, 0.55)
+	if abs_v >= warn_red_at:
 		balance_needle.color = Color("#ff3545")
-	elif abs_v >= 0.42:
+	elif abs_v >= _balance_safe_limit:
 		balance_needle.color = Color("#ffd147")
 	else:
 		balance_needle.color = Color("#00ff47")
 
-	var shake_mag: float = clampf(danger_level, 0.0, 1.0) * 6.0 + (4.5 if abs_v >= 0.72 else 0.0)
+	var shake_mag: float = clampf(danger_level, 0.0, 1.0) * 6.5 + (5.5 if abs_v >= _balance_safe_limit else 0.0)
 	if shake_mag > 0.35:
 		var jx: float = _rng.randf_range(-shake_mag, shake_mag)
 		var jy: float = _rng.randf_range(-shake_mag * 0.5, shake_mag * 0.5)
@@ -472,6 +485,81 @@ func update_balance_meter(normalized_value: float, danger_level: float = 0.0) ->
 		center_meter.offset_left = _meter_base_offset_left
 		center_meter.offset_right = _meter_base_offset_right
 		center_meter.offset_top = _meter_base_offset_top
+
+
+func _build_balance_danger_zones() -> void:
+	if balance_track == null:
+		return
+	var red_fill := Color(0.82, 0.06, 0.12, 0.52)
+	var red_line := Color(1.0, 0.22, 0.3, 0.96)
+
+	_balance_danger_left = ColorRect.new()
+	_balance_danger_left.name = "DangerZoneLeft"
+	_balance_danger_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_danger_left.color = red_fill
+	_balance_danger_left.anchor_left = 0.0
+	_balance_danger_left.anchor_right = 0.5
+	_balance_danger_left.anchor_top = 0.0
+	_balance_danger_left.anchor_bottom = 1.0
+	balance_track.add_child(_balance_danger_left)
+
+	_balance_danger_right = ColorRect.new()
+	_balance_danger_right.name = "DangerZoneRight"
+	_balance_danger_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_danger_right.color = red_fill
+	_balance_danger_right.anchor_left = 0.5
+	_balance_danger_right.anchor_right = 1.0
+	_balance_danger_right.anchor_top = 0.0
+	_balance_danger_right.anchor_bottom = 1.0
+	balance_track.add_child(_balance_danger_right)
+
+	_balance_limit_line_l = ColorRect.new()
+	_balance_limit_line_l.name = "DropLineLeft"
+	_balance_limit_line_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_limit_line_l.color = red_line
+	_balance_limit_line_l.anchor_left = 0.5
+	_balance_limit_line_l.anchor_right = 0.5
+	_balance_limit_line_l.anchor_top = 0.0
+	_balance_limit_line_l.anchor_bottom = 1.0
+	balance_track.add_child(_balance_limit_line_l)
+
+	_balance_limit_line_r = ColorRect.new()
+	_balance_limit_line_r.name = "DropLineRight"
+	_balance_limit_line_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_limit_line_r.color = red_line
+	_balance_limit_line_r.anchor_left = 0.5
+	_balance_limit_line_r.anchor_right = 0.5
+	_balance_limit_line_r.anchor_top = 0.0
+	_balance_limit_line_r.anchor_bottom = 1.0
+	balance_track.add_child(_balance_limit_line_r)
+
+	balance_track.move_child(balance_needle, balance_track.get_child_count() - 1)
+	_refresh_balance_zones()
+
+
+func _refresh_balance_zones() -> void:
+	if balance_track == null or balance_safe_zone == null:
+		return
+	var track_w: float = maxf(balance_track.size.x, balance_track.custom_minimum_size.x)
+	var half_travel: float = track_w * 0.45
+	var safe_px: float = _balance_safe_limit * half_travel
+	var drop_px: float = _balance_drop_limit * half_travel
+
+	balance_safe_zone.offset_left = -safe_px
+	balance_safe_zone.offset_right = safe_px
+
+	if _balance_danger_left != null:
+		_balance_danger_left.offset_left = 0.0
+		_balance_danger_left.offset_right = -drop_px
+	if _balance_danger_right != null:
+		_balance_danger_right.offset_left = drop_px
+		_balance_danger_right.offset_right = 0.0
+	if _balance_limit_line_l != null:
+		_balance_limit_line_l.offset_left = -drop_px - 2.0
+		_balance_limit_line_l.offset_right = -drop_px
+	if _balance_limit_line_r != null:
+		_balance_limit_line_r.offset_left = drop_px
+		_balance_limit_line_r.offset_right = drop_px + 2.0
 
 
 func set_balance_meter_title(title: String, color: Color = Color.WHITE) -> void:

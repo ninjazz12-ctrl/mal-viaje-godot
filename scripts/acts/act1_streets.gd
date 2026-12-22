@@ -3,10 +3,11 @@ extends Node3D
 
 const PIZZA_START_Z: float = -30.0
 const PIZZA_END_Z: float = -62.0
-const PIZZA_SPEED: float = 5.3
-const PIZZA_END_SPEED: float = 4.25
+const PIZZA_SPEED: float = 4.9
+const PIZZA_END_SPEED: float = 3.65
 const NORMAL_SPEED: float = 6.5
-const DROP_BALANCE_LIMIT: float = 0.98
+const SAFE_BALANCE_LIMIT: float = 0.35
+const DROP_BALANCE_LIMIT: float = 0.48
 
 @onready var player: CharacterBody3D = $Player
 @onready var hud: CanvasLayer = $HUD
@@ -80,9 +81,9 @@ func get_pizza_progress() -> float:
 
 
 func get_balance_difficulty() -> float:
-	# Curva exponencial: empieza tranquila y se vuelve brutal al acercarse al final de la calle.
+	# Curva exponencial rápida: el desequilibrio aprieta pronto y se vuelve brutal en la segunda mitad.
 	var prog: float = get_pizza_progress()
-	return pow(prog, 1.75)
+	return pow(prog, 1.35)
 
 
 func _physics_process(delta: float) -> void:
@@ -102,58 +103,60 @@ func _physics_process(delta: float) -> void:
 	player.move_speed = lerpf(PIZZA_SPEED, PIZZA_END_SPEED, diff)
 
 	var walk_input: float = absf(Input.get_axis("move_forward", "move_back"))
-	var sprint_mult: float = 1.75 if player.is_sprinting() else 1.0
-	var motion_factor: float = 1.0 if walk_input > 0.1 else (0.38 if prog > 0.4 else 0.12)
+	var sprint_mult: float = 2.0 if player.is_sprinting() else 1.0
+	var motion_factor: float = 1.0 if walk_input > 0.1 else (0.55 if prog > 0.35 else 0.25)
 
 	# Ráfagas cambiantes de viento / inclinación que se vuelven violentas en el tramo final.
 	_gust_timer -= delta
 	if _gust_timer <= 0.0:
-		var flip_chance: float = lerpf(0.55, 0.92, diff)
+		var flip_chance: float = lerpf(0.62, 0.94, diff)
 		if _rng.randf() < flip_chance:
 			_gust_dir = -_gust_dir
 		else:
 			_gust_dir = -1.0 if _rng.randf() < 0.5 else 1.0
-		_gust_timer = lerpf(1.15, 0.24, diff) * _rng.randf_range(0.78, 1.22)
+		_gust_timer = lerpf(0.95, 0.20, diff) * _rng.randf_range(0.75, 1.2)
 
-	var gust_accel: float = lerpf(1.25, 6.2, diff) * sprint_mult * motion_factor
-	# Gravedad de péndulo invertido: si te sales del centro, la pila cae cada vez más rápido hacia ese lado.
-	var pendulum_accel: float = _balance * lerpf(1.4, 5.4, diff) * sprint_mult
-	var noise_accel: float = _rng.randf_range(-1.0, 1.0) * lerpf(0.9, 5.6, diff) * motion_factor
+	var gust_accel: float = lerpf(1.75, 7.2, diff) * sprint_mult * motion_factor
+	# Gravedad de péndulo invertido: al salirte de la zona verde, la pila tira violentamente hacia el borde rojo.
+	var out_of_green_boost: float = 1.65 if absf(_balance) > SAFE_BALANCE_LIMIT else 1.0
+	var pendulum_accel: float = _balance * lerpf(2.2, 7.0, diff) * out_of_green_boost * sprint_mult
+	var noise_accel: float = _rng.randf_range(-1.0, 1.0) * lerpf(1.1, 6.0, diff) * motion_factor
 
 	_balance_vel += (_gust_dir * gust_accel + pendulum_accel + noise_accel) * delta
 
-	# Tropiezos / ráfagas súbitas en los últimos tramos (dificultad "rigged", pero esquivable con reflejos perfectos).
-	if walk_input > 0.1 and prog > 0.28:
+	# Tropiezos / ráfagas súbitas desde temprano (margen mínimo fuera del rectángulo verde, pero salvable con reflejos perfectos).
+	if (walk_input > 0.1 or prog > 0.45) and prog > 0.18:
 		_stumble_timer -= delta
 		if _stumble_timer <= 0.0:
-			var kick_dir: float = -signf(_balance) if (absf(_balance) > 0.22 and _rng.randf() < 0.45) else (-1.0 if _rng.randf() < 0.5 else 1.0)
+			var kick_dir: float = -signf(_balance) if (absf(_balance) > 0.14 and _rng.randf() < 0.45) else (-1.0 if _rng.randf() < 0.5 else 1.0)
 			if is_zero_approx(kick_dir):
 				kick_dir = 1.0
-			var kick_strength: float = lerpf(0.55, 2.25, diff) * sprint_mult
+			var kick_strength: float = lerpf(0.65, 2.05, diff) * sprint_mult
 			_balance_vel += kick_dir * kick_strength
-			_stumble_timer = lerpf(1.45, 0.34, diff) * _rng.randf_range(0.8, 1.2)
+			_stumble_timer = lerpf(1.15, 0.28, diff) * _rng.randf_range(0.8, 1.18)
 			var sm_kick: Node = get_node_or_null("/root/SoundManager")
-			if sm_kick != null and prog > 0.55:
+			if sm_kick != null and prog > 0.45:
 				sm_kick.play_step()
 
-	# Control del jugador (A / D): suficientemente potente para sobrevivir SI reaccionas al instante y mantienes el centro.
+	# Control del jugador (A / D): permite sobrevivir el logro oculto solo si mantienes la aguja dentro del rectángulo verde.
 	var steer: float = Input.get_axis("move_left", "move_right")
-	var steer_accel: float = 9.2
+	var steer_accel: float = 10.6
 	_balance_vel += steer * steer_accel * delta
 
-	# Amortiguación ligera para que el control se sienta táctil y no imposible de frenar.
-	_balance_vel = clampf(_balance_vel * exp(-2.9 * delta), -3.8, 3.8)
+	# Amortiguación ligera para que el control responda rápido, pero castigue sobrecorregir fuera de la zona verde.
+	_balance_vel = clampf(_balance_vel * exp(-2.7 * delta), -3.6, 3.6)
 	_balance = clampf(_balance + _balance_vel * delta, -1.0, 1.0)
 
 	_update_difficulty_warnings(prog)
 
 	# Retroalimentación visual: aguja, sacudida del medidor, inclinación de cámara y manos temblando.
-	var tremor: float = clampf(diff * 0.72 + absf(_balance) * 0.35, 0.0, 1.0)
+	var balance_ratio: float = clampf(_balance / DROP_BALANCE_LIMIT, -1.0, 1.0)
+	var tremor: float = clampf(diff * 0.72 + absf(balance_ratio) * 0.38, 0.0, 1.0)
 	hud.update_balance_meter(_balance, diff)
-	hud.set_hands_motion(walk_speed_norm, _balance * lerpf(0.24, 0.44, diff), tremor)
-	player.head.rotation.z = lerpf(player.head.rotation.z, -_balance * lerpf(0.03, 0.11, diff), clampf(delta * 10.0, 0.0, 1.0))
+	hud.set_hands_motion(walk_speed_norm, balance_ratio * lerpf(0.24, 0.48, diff), tremor)
+	player.head.rotation.z = lerpf(player.head.rotation.z, -balance_ratio * lerpf(0.035, 0.12, diff), clampf(delta * 10.0, 0.0, 1.0))
 
-	# SOLO se cae si realmente pierdes el equilibrio (jamás por cruzar una línea mágica estando en el centro).
+	# Cae apenas cruza el límite estrecho fuera del rectángulo verde (jamás por cruzar una línea mágica estando centrado).
 	if absf(_balance) >= DROP_BALANCE_LIMIT:
 		_drop_top_pizza()
 
@@ -221,8 +224,8 @@ func _collect_pizzas() -> void:
 		sm.play_beep(520.0, 820.0)
 	hud.hide_action_prompt()
 	hud.set_hands_mode("pizzas_3")
-	hud.show_balance_meter("EQUILIBRIO DE PIZZAS (A / D)")
-	hud.set_subtitle("Patrick", "\"¡3 cajas de pizza enteras! Equilíbralas con A y D.\"")
+	hud.show_balance_meter("EQUILIBRIO DE PIZZAS (A / D)", SAFE_BALANCE_LIMIT, DROP_BALANCE_LIMIT)
+	hud.set_subtitle("Patrick", "\"¡3 cajas de pizza enteras! Mantenlas dentro de la zona verde con A y D.\"")
 
 
 func _drop_top_pizza() -> void:
