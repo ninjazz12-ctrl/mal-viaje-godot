@@ -169,7 +169,7 @@ func _show_finale_card() -> void:
 	var meta: Dictionary = GameState.get_ending_meta(2)
 	finale_title.text = "FINAL: " + str(meta.get("name", "2. EL HOSPITAL (Canónico)"))
 	finale_desc.text = str(meta.get("desc", "Patrick terminó internado en el hospital, atrapado para siempre en su delirio.")) + "\n\n...Pero algo en tu cabeza hace clic: ¡puedes arrancarte las correas ahora mismo y abrirte paso a tiros hasta la casa de Aioria Mujer! ([E] o botón)"
-	finale_stats.text = "Finales desbloqueados: %d / 4" % GameState.get_unlocked_count()
+	finale_stats.text = "Finales desbloqueados: %d / 5" % GameState.get_unlocked_count()
 	finale_layer.visible = true
 	btn_doom.grab_focus()
 

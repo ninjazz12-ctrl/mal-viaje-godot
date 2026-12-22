@@ -57,6 +57,10 @@ const ENDINGS_META: Dictionary = {
 	4: {
 		"name": "4. ES COMÚN (Bucle Eterno)",
 		"desc": "Essel te consumió. \"Es común... segunda oportunidad...\" La estática roja te devolvió bruscamente al autobús nocturno."
+	},
+	5: {
+		"name": "5. BUEN FINAL (Volviste al autobús)",
+		"desc": "Escuchaste tu mal presentimiento antes de alejarte. Subiste de vuelta al autobús nocturno, dormiste a salvo en el hostal y jamás caíste en el viaje."
 	}
 }
 
@@ -123,7 +127,8 @@ var _unlocked_endings: Dictionary = {
 	1: false,
 	2: false,
 	3: false,
-	4: false
+	4: false,
+	5: false
 }
 
 
@@ -199,7 +204,7 @@ func is_ending_unlocked(ending_id: int) -> bool:
 
 func get_unlocked_endings() -> Array[int]:
 	var result: Array[int] = []
-	for id: int in [1, 2, 3, 4]:
+	for id: int in [1, 2, 3, 4, 5]:
 		if is_ending_unlocked(id):
 			result.append(id)
 	return result
@@ -218,7 +223,7 @@ func load_endings() -> void:
 	var err: Error = cfg.load(ENDINGS_SAVE_PATH)
 	if err != OK:
 		return
-	for id: int in [1, 2, 3, 4]:
+	for id: int in [1, 2, 3, 4, 5]:
 		_unlocked_endings[id] = bool(cfg.get_value(ENDINGS_SECTION, "ending_%d" % id, false))
 	permanent_glitch_loop = bool(cfg.get_value(STATE_SECTION, "permanent_glitch_loop", false))
 	highest_act_reached = clampi(int(cfg.get_value(STATE_SECTION, "highest_act_reached", 1)), 1, 6)
@@ -226,7 +231,7 @@ func load_endings() -> void:
 
 func save_endings() -> Error:
 	var cfg := ConfigFile.new()
-	for id: int in [1, 2, 3, 4]:
+	for id: int in [1, 2, 3, 4, 5]:
 		cfg.set_value(ENDINGS_SECTION, "ending_%d" % id, bool(_unlocked_endings.get(id, false)))
 	cfg.set_value(STATE_SECTION, "permanent_glitch_loop", permanent_glitch_loop)
 	cfg.set_value(STATE_SECTION, "highest_act_reached", highest_act_reached)

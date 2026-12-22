@@ -91,7 +91,16 @@ light_energy = 0.72
 
 [node name="StreetGeometry" type="Node3D" parent="."]
 
+[node name="EnviroGranViaSouth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 73.6)
+
 [node name="EnviroGranVia" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+
+[node name="EnviroGranViaNorth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -73.6)
+
+[node name="EnviroGranViaFarNorth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -147.2)
 
 [node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -41)

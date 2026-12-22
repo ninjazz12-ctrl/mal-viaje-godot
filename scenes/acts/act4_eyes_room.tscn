@@ -230,7 +230,7 @@ material = SubResource("StandardMaterial3D_pier_wood")
 
 [node name="AbyssSea" type="CSGBox3D" parent="ZonePier"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, -13)
-size = Vector3(60, 0.2, 60)
+size = Vector3(360, 0.2, 360)
 material = SubResource("StandardMaterial3D_black_sea")
 
 [node name="BoundWest" type="CSGBox3D" parent="ZonePier"]

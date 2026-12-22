@@ -74,10 +74,10 @@ func _on_continue_pressed() -> void:
 func _refresh_endings_ui() -> void:
 	var unlocked: Array[int] = GameState.get_unlocked_endings()
 	if unlocked.is_empty():
-		endings_label.text = "Finales desbloqueados: 0/4"
+		endings_label.text = "Finales desbloqueados: 0/5 (solo 1 es bueno)"
 		return
 	var names: PackedStringArray = []
 	for id: int in unlocked:
 		var meta: Dictionary = GameState.get_ending_meta(id)
 		names.append(str(meta.get("name", "Final %d" % id)))
-	endings_label.text = "Finales desbloqueados (%d/4): %s" % [unlocked.size(), " • ".join(names)]
+	endings_label.text = "Finales desbloqueados (%d/5): %s" % [unlocked.size(), " • ".join(names)]

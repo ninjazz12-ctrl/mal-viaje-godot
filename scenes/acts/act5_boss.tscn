@@ -85,6 +85,11 @@ use_collision = true
 size = Vector3(22.4, 0.2, 22.4)
 material = SubResource("StandardMaterial3D_obsidian")
 
+[node name="Ceiling" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.7, 0)
+size = Vector3(22.8, 0.2, 22.8)
+material = SubResource("StandardMaterial3D_obsidian")
+
 [node name="WallNorth" type="CSGBox3D" parent="ArenaShell"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, -11.15)
 use_collision = true

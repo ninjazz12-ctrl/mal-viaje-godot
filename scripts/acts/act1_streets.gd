@@ -12,11 +12,17 @@ const NORMAL_SPEED: float = 6.5
 @onready var pizzas_pickup: Area3D = $PizzasPickup
 @onready var medkit_pickup: Area3D = $MedkitPickup
 @onready var exit_area: Area3D = $ExitArea
+@onready var bus_return_area: Area3D = $BusReturnArea
 @onready var fallen_pizza: Sprite3D = $FallenPizza
+@onready var good_ending_layer: CanvasLayer = $GoodEndingLayer
+@onready var good_stats_label: Label = $GoodEndingLayer/Center/Panel/VBox/StatsLabel
+@onready var good_replay_button: Button = $GoodEndingLayer/Center/Panel/VBox/Buttons/ReplayButton
+@onready var good_menu_button: Button = $GoodEndingLayer/Center/Panel/VBox/Buttons/MenuButton
 
 var _in_gatorade_zone: bool = false
 var _in_pizza_zone: bool = false
 var _in_medkit_zone: bool = false
+var _in_bus_return_zone: bool = false
 var _has_gatorade: bool = false
 var _has_pizzas: bool = false
 var _has_medkit: bool = false
@@ -43,7 +49,11 @@ func _ready() -> void:
 	pizzas_pickup.body_exited.connect(_on_pizzas_exited)
 	medkit_pickup.body_entered.connect(_on_medkit_entered)
 	medkit_pickup.body_exited.connect(_on_medkit_exited)
+	bus_return_area.body_entered.connect(_on_bus_return_entered)
+	bus_return_area.body_exited.connect(_on_bus_return_exited)
 	exit_area.body_entered.connect(_on_exit_entered)
+	good_replay_button.pressed.connect(_on_good_replay_pressed)
+	good_menu_button.pressed.connect(func() -> void: GameState.go_to_menu())
 
 	hud.menu_requested.connect(func() -> void: GameState.go_to_menu())
 	hud.action_pressed.connect(_handle_contextual_interact)
@@ -57,7 +67,7 @@ func _ready() -> void:
 		"ACTO 1 (Calles): Camina, recoge el Gatorade y las 3 pizzas.",
 		"WASD / Flechas: Caminar | Ratón: Mirar | A / D: Equilibrar pizzas | Esc: Liberar ratón"
 	)
-	hud.set_subtitle("Patrick", "\"Diablos, no tengo dinero ni para el metro... toca caminar por estas calles.\"")
+	hud.set_subtitle("Patrick", "\"Diablos, no tengo dinero ni para el metro... o me voy al hostal en el bus o camino.\"")
 	await hud.fade_from_black(0.35)
 
 
@@ -99,12 +109,27 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _handle_contextual_interact() -> void:
-	if _in_gatorade_zone and not _has_gatorade:
+	if _in_bus_return_zone:
+		_return_to_bus_good_ending()
+	elif _in_gatorade_zone and not _has_gatorade:
 		_collect_gatorade()
 	elif _in_pizza_zone and not _has_pizzas:
 		_collect_pizzas()
 	elif _in_medkit_zone and not _has_medkit:
 		_collect_medkit()
+
+
+func _refresh_nearby_prompt() -> void:
+	if _in_bus_return_zone:
+		hud.show_action_prompt("[E] SUBIR DE VUELTA AL AUTOBÚS (Ir al hostal)", true)
+	elif _in_gatorade_zone and not _has_gatorade:
+		hud.show_action_prompt("[E] RECOGER GATORADE")
+	elif _in_pizza_zone and not _has_pizzas:
+		hud.show_action_prompt("[E] RECOGER 3 CAJAS DE PIZZA")
+	elif _in_medkit_zone and not _has_medkit:
+		hud.show_action_prompt("[E] RECOGER BOTIQUÍN MÉDICO")
+	else:
+		hud.hide_action_prompt()
 
 
 func _collect_gatorade() -> void:
@@ -172,30 +197,28 @@ func _on_gatorade_entered(body: Node3D) -> void:
 	if body != player or _has_gatorade:
 		return
 	_in_gatorade_zone = true
-	hud.show_action_prompt("[E] RECOGER GATORADE")
+	_refresh_nearby_prompt()
 
 
 func _on_gatorade_exited(body: Node3D) -> void:
 	if body != player:
 		return
 	_in_gatorade_zone = false
-	if not _in_pizza_zone:
-		hud.hide_action_prompt()
+	_refresh_nearby_prompt()
 
 
 func _on_pizzas_entered(body: Node3D) -> void:
 	if body != player or _has_pizzas:
 		return
 	_in_pizza_zone = true
-	hud.show_action_prompt("[E] RECOGER 3 CAJAS DE PIZZA")
+	_refresh_nearby_prompt()
 
 
 func _on_pizzas_exited(body: Node3D) -> void:
 	if body != player:
 		return
 	_in_pizza_zone = false
-	if not _in_gatorade_zone and not _in_medkit_zone:
-		hud.hide_action_prompt()
+	_refresh_nearby_prompt()
 
 
 func _collect_medkit() -> void:
@@ -216,15 +239,55 @@ func _on_medkit_entered(body: Node3D) -> void:
 	if body != player or _has_medkit:
 		return
 	_in_medkit_zone = true
-	hud.show_action_prompt("[E] RECOGER BOTIQUÍN MÉDICO")
+	_refresh_nearby_prompt()
 
 
 func _on_medkit_exited(body: Node3D) -> void:
 	if body != player:
 		return
 	_in_medkit_zone = false
-	if not _in_gatorade_zone and not _in_pizza_zone:
-		hud.hide_action_prompt()
+	_refresh_nearby_prompt()
+
+
+func _on_bus_return_entered(body: Node3D) -> void:
+	if body != player or _transitioning:
+		return
+	_in_bus_return_zone = true
+	_refresh_nearby_prompt()
+
+
+func _on_bus_return_exited(body: Node3D) -> void:
+	if body != player:
+		return
+	_in_bus_return_zone = false
+	_refresh_nearby_prompt()
+
+
+func _return_to_bus_good_ending() -> void:
+	if _transitioning:
+		return
+	_transitioning = true
+	player.set_static_mode(true, false)
+	player.set_mouse_captured(false)
+	hud.set_hands_mode("none")
+	hud.hide_center_meter()
+	hud.hide_action_prompt()
+	GameState.unlock_ending(5)
+	good_stats_label.text = "Finales descubiertos: %d / 5" % GameState.get_unlocked_endings().size()
+	hud.set_subtitle("Patrick", "\"Mejor me vuelvo al autobús y voy directo al hostal... paso de líos hoy.\"")
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.start_bus_engine()
+		sm.play_heal()
+	await hud.fade_to_black(0.45)
+	if not is_inside_tree():
+		return
+	good_ending_layer.visible = true
+
+
+func _on_good_replay_pressed() -> void:
+	GameState.reset_run_state()
+	GameState.go_to_scene(GameState.ACT1_BUS_SCENE, 1)
 
 
 func _on_exit_entered(body: Node3D) -> void:

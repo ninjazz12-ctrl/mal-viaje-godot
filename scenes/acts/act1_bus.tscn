@@ -1,8 +1,10 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act1_bus.gd" id="1_bus_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://assets/3d/enviro_gran_via.glb" id="4_gran_via"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="5_nametag"]
 
 [sub_resource type="Environment" id="Environment_bus"]
 background_mode = 1
@@ -13,7 +15,7 @@ ambient_light_energy = 0.9
 fog_enabled = true
 fog_mode = 0
 fog_light_color = Color(0.055, 0.08, 0.13, 1)
-fog_density = 0.036
+fog_density = 0.022
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bus_floor"]
 albedo_color = Color(0.14, 0.16, 0.2, 1)
@@ -73,6 +75,13 @@ size = Vector3(0.45, 0.25, 0.45)
 [sub_resource type="BoxMesh" id="BoxMesh_pole"]
 size = Vector3(0.14, 3.2, 0.14)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bus_door"]
+transparency = 1
+albedo_color = Color(0.16, 0.24, 0.34, 0.72)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bus_exit"]
+size = Vector3(1.25, 2.2, 1.9)
+
 [node name="Act1Bus" type="Node3D"]
 script = ExtResource("1_bus_script")
 
@@ -96,10 +105,22 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -25)
 size = Vector3(26, 0.2, 96)
 material = SubResource("StandardMaterial3D_road")
 
+[node name="OutsideStreets" type="Node3D" parent="."]
+
+[node name="GranViaLoop0" parent="OutsideStreets" instance=ExtResource("4_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, 30)
+
+[node name="GranViaLoop1" parent="OutsideStreets" instance=ExtResource("4_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -43.6)
+
+[node name="GranViaLoop2" parent="OutsideStreets" instance=ExtResource("4_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -117.2)
+
 [node name="BusGeometry" type="Node3D" parent="."]
 
 [node name="Floor" type="CSGBox3D" parent="BusGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
+use_collision = true
 size = Vector3(3.4, 0.2, 12.2)
 material = SubResource("StandardMaterial3D_bus_floor")
 
@@ -124,8 +145,8 @@ size = Vector3(0.14, 0.96, 12.2)
 material = SubResource("StandardMaterial3D_bus_wall")
 
 [node name="RightLowerWall" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 0.55, -2)
-size = Vector3(0.14, 0.96, 12.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 0.55, -0.65)
+size = Vector3(0.14, 0.96, 9.5)
 material = SubResource("StandardMaterial3D_bus_wall")
 
 [node name="LeftUpperHeader" type="CSGBox3D" parent="BusGeometry"]
@@ -144,9 +165,14 @@ size = Vector3(0.02, 1.24, 11.8)
 material = SubResource("StandardMaterial3D_bus_glass")
 
 [node name="RightWindowGlass" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.62, -2)
-size = Vector3(0.02, 1.24, 11.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.62, -0.75)
+size = Vector3(0.02, 1.24, 9.3)
 material = SubResource("StandardMaterial3D_bus_glass")
+
+[node name="BusDoorLeaf" type="CSGBox3D" parent="BusGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.15, -6.6)
+size = Vector3(0.08, 2.1, 2.2)
+material = SubResource("StandardMaterial3D_bus_door")
 
 [node name="PillarL1" type="CSGBox3D" parent="BusGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 1.62, 3.8)
@@ -246,8 +272,8 @@ sides = 10
 material = SubResource("StandardMaterial3D_bus_frame")
 
 [node name="DriverDivider" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0.82, -6.2)
-size = Vector3(1.3, 1.3, 0.12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.82, -6.2)
+size = Vector3(1, 1.3, 0.12)
 material = SubResource("StandardMaterial3D_bus_wall")
 
 [node name="BackLowerWall" type="CSGBox3D" parent="BusGeometry"]
@@ -266,32 +292,32 @@ size = Vector3(3.2, 1.05, 0.02)
 material = SubResource("StandardMaterial3D_bus_glass")
 
 [node name="HandrailLeftTop" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.52, 2.22, -2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 2.22, -2)
 size = Vector3(0.05, 0.05, 11.2)
 material = SubResource("StandardMaterial3D_rail_yellow")
 
 [node name="HandrailRightTop" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 2.22, -2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 2.22, -2)
 size = Vector3(0.05, 0.05, 11.2)
 material = SubResource("StandardMaterial3D_rail_yellow")
 
 [node name="PoleL1" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.52, 1.32, 0.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 1.32, 0.8)
 size = Vector3(0.05, 2.45, 0.05)
 material = SubResource("StandardMaterial3D_rail_yellow")
 
 [node name="PoleR1" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 1.32, 0.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 1.32, 0.8)
 size = Vector3(0.05, 2.45, 0.05)
 material = SubResource("StandardMaterial3D_rail_yellow")
 
 [node name="PoleL2" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.52, 1.32, -3.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 1.32, -3.4)
 size = Vector3(0.05, 2.45, 0.05)
 material = SubResource("StandardMaterial3D_rail_yellow")
 
 [node name="PoleR2" type="CSGBox3D" parent="BusGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 1.32, -3.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 1.32, -3.4)
 size = Vector3(0.05, 2.45, 0.05)
 material = SubResource("StandardMaterial3D_rail_yellow")
 
@@ -458,6 +484,57 @@ material = SubResource("StandardMaterial3D_bus_seat")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
 size = Vector3(0.9, 0.18, 0.18)
 material = SubResource("StandardMaterial3D_bus_headrest")
+
+[node name="BusCollisions" type="Node3D" parent="."]
+
+[node name="AisleLeftCol" type="CSGBox3D" parent="BusCollisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.12, 1.2, -2)
+visible = false
+use_collision = true
+size = Vector3(1.1, 2.4, 12.2)
+
+[node name="AisleRightCol" type="CSGBox3D" parent="BusCollisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.12, 1.2, -0.65)
+visible = false
+use_collision = true
+size = Vector3(1.1, 2.4, 9.5)
+
+[node name="BackCol" type="CSGBox3D" parent="BusCollisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 3.85)
+visible = false
+use_collision = true
+size = Vector3(3.4, 2.4, 0.3)
+
+[node name="FrontCol" type="CSGBox3D" parent="BusCollisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -7.85)
+visible = false
+use_collision = true
+size = Vector3(3.4, 2.4, 0.3)
+
+[node name="DoorStopCol" type="CSGBox3D" parent="BusCollisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 1.2, -6.6)
+visible = false
+use_collision = true
+size = Vector3(0.16, 2.4, 2.6)
+
+[node name="ExitDoorLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 2.1, -6.6)
+light_color = Color(1, 0.85, 0.45, 1)
+light_energy = 1.6
+omni_range = 5.0
+
+[node name="BusExitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 1.1, -6.6)
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BusExitArea"]
+shape = SubResource("BoxShape3D_bus_exit")
+
+[node name="Nametag3D" parent="BusExitArea" instance=ExtResource("5_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+visible = false
+display_name = "SALIDA →"
+name_color = Color(1, 0.85, 0.3, 1)
 
 [node name="StreetLamps" type="Node3D" parent="."]
 

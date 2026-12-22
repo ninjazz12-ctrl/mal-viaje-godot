@@ -4,7 +4,10 @@ extends Node3D
 const LAMP_SPEED: float = 20.0
 const LAMP_WRAP_Z: float = 10.0
 const LAMP_LOOP_SPAN: float = 84.0
+const OUTSIDE_WRAP_Z: float = 82.0
+const OUTSIDE_LOOP_SPAN: float = 220.8
 const RING_INTERVAL: float = 2.6
+const WALK_SPEED: float = 4.6
 
 enum BusPhase { RINGING, READING, READY_TO_EXIT, TRANSITIONING }
 
@@ -26,9 +29,15 @@ const BUS_MESSAGES: Array[Dictionary] = [
 @onready var player: CharacterBody3D = $Player
 @onready var hud: CanvasLayer = $HUD
 @onready var street_lamps: Node3D = $StreetLamps
+@onready var outside_streets: Node3D = $OutsideStreets
+@onready var bus_door_leaf: CSGBox3D = $BusGeometry/BusDoorLeaf
+@onready var bus_exit_area: Area3D = $BusExitArea
+@onready var exit_nametag: Node3D = $BusExitArea/Nametag3D
 
 var _phase: BusPhase = BusPhase.RINGING
 var _ring_timer: float = 0.25
+var _bus_speed: float = LAMP_SPEED
+var _in_exit_zone: bool = false
 
 
 func _ready() -> void:
@@ -41,6 +50,9 @@ func _ready() -> void:
 	hud.phone_message_read.connect(_on_phone_message_read)
 	hud.all_phone_messages_read.connect(_on_all_phone_messages_read)
 	hud.action_pressed.connect(_on_contextual_action)
+	bus_exit_area.body_entered.connect(_on_bus_exit_entered)
+	bus_exit_area.body_exited.connect(_on_bus_exit_exited)
+	player.stepped.connect(_on_player_stepped)
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -58,13 +70,25 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	for lamp: Node in street_lamps.get_children():
-		var lamp_node := lamp as Node3D
-		if lamp_node == null:
-			continue
-		lamp_node.position.z += delta * LAMP_SPEED
-		if lamp_node.position.z > LAMP_WRAP_Z:
-			lamp_node.position.z -= LAMP_LOOP_SPAN
+	if _phase == BusPhase.READY_TO_EXIT or _phase == BusPhase.TRANSITIONING:
+		_bus_speed = move_toward(_bus_speed, 0.0, delta * 22.0)
+
+	if _bus_speed > 0.01:
+		for lamp: Node in street_lamps.get_children():
+			var lamp_node := lamp as Node3D
+			if lamp_node == null:
+				continue
+			lamp_node.position.z += delta * _bus_speed
+			if lamp_node.position.z > LAMP_WRAP_Z:
+				lamp_node.position.z -= LAMP_LOOP_SPAN
+
+		for block: Node in outside_streets.get_children():
+			var block_node := block as Node3D
+			if block_node == null:
+				continue
+			block_node.position.z += delta * _bus_speed
+			if block_node.position.z > OUTSIDE_WRAP_Z:
+				block_node.position.z -= OUTSIDE_LOOP_SPAN
 
 	if _phase == BusPhase.RINGING:
 		_ring_timer -= delta
@@ -75,6 +99,13 @@ func _process(delta: float) -> void:
 				sm.play_phone_ring()
 
 
+func _physics_process(_delta: float) -> void:
+	if _phase != BusPhase.READY_TO_EXIT:
+		return
+	var walk_speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / WALK_SPEED, 0.0, 1.0)
+	hud.set_hands_motion(walk_speed_norm, 0.0, 0.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		_on_contextual_action()
@@ -83,7 +114,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_contextual_action() -> void:
 	if _phase == BusPhase.RINGING:
 		_pull_out_phone()
-	elif _phase == BusPhase.READY_TO_EXIT:
+	elif _phase == BusPhase.READY_TO_EXIT and _in_exit_zone:
 		_exit_to_streets()
 
 
@@ -117,20 +148,68 @@ func _on_all_phone_messages_read() -> void:
 	await get_tree().create_timer(0.9).timeout
 	if not is_inside_tree():
 		return
+	_activate_bus_exit()
+
+
+func _activate_bus_exit() -> void:
+	if _phase == BusPhase.READY_TO_EXIT or _phase == BusPhase.TRANSITIONING:
+		return
 	hud.hide_phone()
 	hud.set_subtitle("Patrick", "\"No tengo muy buen presentimiento de esto...\"")
 	_phase = BusPhase.READY_TO_EXIT
+	player.bus_vibration_amplitude = 0.0
+	player.global_position = Vector3(0.0, 0.12, 1.5)
+	player.set_static_mode(false)
+	player.head_bob_enabled = true
+	player.move_speed = WALK_SPEED
+	player.strafe_enabled = true
+	player.set_mouse_captured(true)
+	bus_exit_area.monitoring = true
+	exit_nametag.visible = true
+	hud.set_hands_mode("walk")
 	hud.set_objective(
-		"ACTO 1 (Bus): Ya llegaste a tu parada.",
-		"Ratón: Mirar alrededor | [E]: Bajar a la calle"
+		"ACTO 1 (Bus): El autobús paró. Camina hasta la puerta delantera.",
+		"WASD / Flechas: Caminar por el pasillo | [E] en la puerta: Bajar a la calle"
 	)
-	hud.show_action_prompt("[E] BAJAR A LA CALLE →")
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_beep(620.0, 460.0)
+
+	var door_tw: Tween = create_tween()
+	door_tw.set_parallel(true)
+	door_tw.tween_property(bus_door_leaf, "position:x", 1.78, 0.18)
+	door_tw.tween_property(bus_door_leaf, "position:z", -4.55, 0.55)
+
+
+func _on_player_stepped() -> void:
+	if _phase != BusPhase.READY_TO_EXIT:
+		return
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_step()
+
+
+func _on_bus_exit_entered(body: Node3D) -> void:
+	if body != player or _phase != BusPhase.READY_TO_EXIT:
+		return
+	_in_exit_zone = true
+	hud.show_action_prompt("[E] BAJAR DEL AUTOBÚS →", true)
+
+
+func _on_bus_exit_exited(body: Node3D) -> void:
+	if body != player:
+		return
+	_in_exit_zone = false
+	hud.hide_action_prompt()
 
 
 func _exit_to_streets() -> void:
 	if _phase != BusPhase.READY_TO_EXIT:
 		return
 	_phase = BusPhase.TRANSITIONING
+	player.set_static_mode(true, false)
+	hud.set_hands_mode("none")
 	hud.hide_action_prompt()
 	await hud.fade_to_black(0.4)
 	if not is_inside_tree():

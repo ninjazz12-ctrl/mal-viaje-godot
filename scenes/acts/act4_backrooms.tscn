@@ -123,6 +123,18 @@ omni_range = 15.0
 
 [node name="EnviroBackrooms" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
 
+[node name="EnviroBackroomsRepNorth" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -58)
+
+[node name="EnviroBackroomsRepSouth" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 58)
+
+[node name="EnviroBackroomsRepEast" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0, 0)
+
+[node name="EnviroBackroomsRepWest" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0, 0)
+
 [node name="MazeWalls" type="Node3D" parent="."]
 
 [node name="FluorescentPanels" type="Node3D" parent="."]

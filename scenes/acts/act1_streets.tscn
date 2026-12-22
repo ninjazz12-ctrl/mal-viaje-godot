@@ -1,10 +1,11 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act1_streets.gd" id="1_streets_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="Texture2D" path="res://assets/sprites/Pizza Caida/pizza_caidapng.png" id="4_fallen_pizza_tex"]
 [ext_resource type="PackedScene" path="res://assets/3d/enviro_gran_via.glb" id="5_gran_via"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="6_nametag"]
 
 [sub_resource type="Environment" id="Environment_streets"]
 background_mode = 1
@@ -15,7 +16,7 @@ ambient_light_energy = 0.75
 fog_enabled = true
 fog_mode = 0
 fog_light_color = Color(0.05, 0.07, 0.11, 1)
-fog_density = 0.042
+fog_density = 0.026
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_asphalt"]
 albedo_color = Color(0.11, 0.12, 0.15, 1)
@@ -95,6 +96,58 @@ emission_energy_multiplier = 0.7
 [sub_resource type="BoxShape3D" id="BoxShape3D_medkit"]
 size = Vector3(2.8, 2.2, 2.8)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bus_body"]
+albedo_color = Color(0.11, 0.16, 0.24, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bus_glass"]
+transparency = 1
+albedo_color = Color(0.55, 0.75, 0.9, 0.24)
+metallic = 0.2
+roughness = 0.1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bus_headlight"]
+albedo_color = Color(1, 0.94, 0.72, 1)
+emission_enabled = true
+emission = Color(1, 0.88, 0.55, 1)
+emission_energy_multiplier = 2.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bus_roof_light"]
+albedo_color = Color(0.4, 1, 0.65, 1)
+emission_enabled = true
+emission = Color(0.1, 1, 0.45, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bus_return"]
+size = Vector3(2.8, 2.4, 3.2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_good_panel"]
+bg_color = Color(0.015, 0.025, 0.018, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 1, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_good_btn"]
+bg_color = Color(0.02, 0.08, 0.03, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 1, 0.28, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_good_btn_hover"]
+bg_color = Color(0.04, 0.22, 0.08, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 1, 0.65, 1)
+
 [node name="Act1Streets" type="Node3D"]
 script = ExtResource("1_streets_script")
 
@@ -110,35 +163,51 @@ light_energy = 0.42
 
 [node name="EnviroGranVia" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
 
+[node name="EnviroGranViaSouth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 73.6)
+
+[node name="EnviroGranViaNorth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -73.6)
+
+[node name="EnviroGranViaFarNorth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -147.2)
+
 [node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -22)
 visible = false
 use_collision = true
-size = Vector3(20.4, 0.2, 82)
+size = Vector3(20.4, 0.2, 120)
 
 [node name="LeftBoundary" type="CSGBox3D" parent="StreetGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.95, 2.5, -31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.95, 2.5, -22)
 visible = false
 use_collision = true
-size = Vector3(0.4, 5, 82)
+size = Vector3(0.4, 5, 120)
 material = SubResource("StandardMaterial3D_building_a")
 
 [node name="RightBoundary" type="CSGBox3D" parent="StreetGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.95, 2.5, -31)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.95, 2.5, -22)
 visible = false
 use_collision = true
-size = Vector3(0.4, 5, 82)
+size = Vector3(0.4, 5, 120)
 material = SubResource("StandardMaterial3D_building_a")
 
-[node name="ClosedMetroGate" type="CSGBox3D" parent="StreetGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 5.5)
+[node name="BackBoundary" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 26)
+visible = false
 use_collision = true
-size = Vector3(20.2, 3.6, 0.5)
+size = Vector3(20.4, 5, 0.5)
+material = SubResource("StandardMaterial3D_building_b")
+
+[node name="MetroBooth" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.3, 1.35, 5.2)
+use_collision = true
+size = Vector3(2.2, 2.7, 2.6)
 material = SubResource("StandardMaterial3D_building_b")
 
 [node name="MetroSign" type="CSGBox3D" parent="StreetGeometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.7, 5.15)
-size = Vector3(2.6, 0.65, 0.12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.12, 2.25, 5.2)
+size = Vector3(0.14, 0.7, 2.2)
 material = SubResource("StandardMaterial3D_metro_sign")
 
 [node name="EndBlock" type="CSGBox3D" parent="StreetGeometry"]
@@ -151,6 +220,113 @@ material = SubResource("StandardMaterial3D_building_b")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -66.8)
 size = Vector3(2.2, 2.8, 0.2)
 material = SubResource("StandardMaterial3D_exit")
+
+[node name="NightBusParked" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 9.2)
+
+[node name="BodyCol" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, -2)
+visible = false
+use_collision = true
+size = Vector3(3.4, 2.7, 12.2)
+
+[node name="Floor" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, -2)
+size = Vector3(3.4, 0.24, 12.2)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="Roof" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.62, -2)
+size = Vector3(3.4, 0.2, 12.2)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="LeftWall" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.64, 0.65, -2)
+size = Vector3(0.14, 0.98, 12.2)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="RightLowerWall" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.64, 0.65, -0.65)
+size = Vector3(0.14, 0.98, 9.5)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="RightUpperHeader" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.64, 2.4, -2)
+size = Vector3(0.14, 0.34, 12.2)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="LeftUpperHeader" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.64, 2.4, -2)
+size = Vector3(0.14, 0.34, 12.2)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="FrontLower" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, -8)
+size = Vector3(3.4, 0.98, 0.16)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="FrontHeader" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, -8)
+size = Vector3(3.4, 0.34, 0.16)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="RearWall" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.38, 4)
+size = Vector3(3.4, 2.4, 0.16)
+material = SubResource("StandardMaterial3D_bus_body")
+
+[node name="Windshield" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.66, -8)
+size = Vector3(3.2, 1.2, 0.04)
+material = SubResource("StandardMaterial3D_bus_glass")
+
+[node name="RightGlass" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.64, 1.66, -0.75)
+size = Vector3(0.04, 1.2, 9.3)
+material = SubResource("StandardMaterial3D_bus_glass")
+
+[node name="LeftGlass" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.64, 1.66, -2)
+size = Vector3(0.04, 1.2, 11.8)
+material = SubResource("StandardMaterial3D_bus_glass")
+
+[node name="HeadlightL" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, 0.55, -8.1)
+size = Vector3(0.45, 0.22, 0.06)
+material = SubResource("StandardMaterial3D_bus_headlight")
+
+[node name="HeadlightR" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 0.55, -8.1)
+size = Vector3(0.45, 0.22, 0.06)
+material = SubResource("StandardMaterial3D_bus_headlight")
+
+[node name="DestBanner" type="CSGBox3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, -8.1)
+size = Vector3(1.5, 0.22, 0.06)
+material = SubResource("StandardMaterial3D_bus_roof_light")
+
+[node name="CabLight" type="OmniLight3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 2.15, -5.6)
+light_color = Color(1, 0.88, 0.55, 1)
+light_energy = 2.0
+omni_range = 8.0
+
+[node name="HeadlightOmni" type="OmniLight3D" parent="NightBusParked"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -8.6)
+light_color = Color(1, 0.94, 0.72, 1)
+light_energy = 1.6
+omni_range = 10.0
+
+[node name="BusReturnArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 1.2, 2.6)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BusReturnArea"]
+shape = SubResource("BoxShape3D_bus_return")
+
+[node name="Nametag3D" parent="BusReturnArea" instance=ExtResource("6_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 1.35, 0)
+display_name = "AUTOBÚS NOCTURNO (Volver)"
+name_color = Color(0.2, 1, 0.45, 1)
 
 [node name="StreetLights" type="Node3D" parent="."]
 
@@ -227,6 +403,22 @@ surface_material_override/0 = SubResource("StandardMaterial3D_pole")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -62)
 light_color = Color(1, 0.85, 0.55, 1)
 light_energy = 1.8
+omni_range = 18.0
+
+[node name="PoleSouth0" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 2.2, 10)
+mesh = SubResource("BoxMesh_pole")
+surface_material_override/0 = SubResource("StandardMaterial3D_pole")
+
+[node name="LampHeadSouth0" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.9, 4.35, 10)
+mesh = SubResource("BoxMesh_lamp_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_lamp")
+
+[node name="LightSouth0" type="OmniLight3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 4, 10)
+light_color = Color(1, 0.78, 0.4, 1)
+light_energy = 2.0
 omni_range = 18.0
 
 [node name="GatoradePickup" type="Area3D" parent="."]
@@ -311,3 +503,79 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2)
 capture_mouse_on_ready = true
 
 [node name="HUD" parent="." instance=ExtResource("3_hud")]
+
+[node name="GoodEndingLayer" type="CanvasLayer" parent="."]
+layer = 25
+visible = false
+
+[node name="Scrim" type="ColorRect" parent="GoodEndingLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.01, 0.02, 0.012, 0.92)
+
+[node name="Center" type="CenterContainer" parent="GoodEndingLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="GoodEndingLayer/Center"]
+custom_minimum_size = Vector2(560, 0)
+theme_override_styles/panel = SubResource("StyleBoxFlat_good_panel")
+
+[node name="VBox" type="VBoxContainer" parent="GoodEndingLayer/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TagLabel" type="Label" parent="GoodEndingLayer/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.25, 1, 0.45, 1)
+theme_override_font_sizes/font_size = 14
+text = "FINAL 5/5 DESBLOQUEADO"
+horizontal_alignment = 1
+
+[node name="TitleLabel" type="Label" parent="GoodEndingLayer/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 28
+text = "ÚNICO FINAL BUENO: VOLVISTE AL AUTOBÚS"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="GoodEndingLayer/Center/Panel/VBox"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 0.9, 1)
+theme_override_font_sizes/font_size = 16
+text = "Decidiste dar media vuelta y regresar al autobús nocturno antes de caer en la pesadilla. Tus hermanos ya pagaron el hostal; esta noche llegas sano y salvo."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="StatsLabel" type="Label" parent="GoodEndingLayer/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.9, 0.68, 1)
+theme_override_font_sizes/font_size = 14
+text = "Finales descubiertos: 1 / 5"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="GoodEndingLayer/Center/Panel/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="ReplayButton" type="Button" parent="GoodEndingLayer/Center/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(210, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 1, 0.88, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_good_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_good_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_good_btn_hover")
+text = "VOLVER A JUGAR ACTO 1"
+
+[node name="MenuButton" type="Button" parent="GoodEndingLayer/Center/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 1, 0.88, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_good_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_good_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_good_btn_hover")
+text = "MENÚ PRINCIPAL"

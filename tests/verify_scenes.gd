@@ -244,13 +244,24 @@ func _test_hud_and_player_behavior() -> void:
 
 
 func _test_act1_flow() -> void:
+	var gs: Node = root.get_node("GameState")
+	var had_backup_act1: bool = FileAccess.file_exists(gs.ENDINGS_SAVE_PATH)
+	var prev_cfg_act1 := ConfigFile.new()
+	if had_backup_act1:
+		prev_cfg_act1.load(gs.ENDINGS_SAVE_PATH)
+	var prev_end5: bool = gs.is_ending_unlocked(5)
+
 	var bus: Node3D = (load("res://scenes/acts/act1_bus.tscn") as PackedScene).instantiate()
 	root.add_child(bus)
 	await process_frame
 	assert(bus.player.static_mode, "En el bus Player debe estar en modo estático")
+	assert(bus.get_node_or_null("OutsideStreets/GranViaLoop0") != null, "En el bus debe repetirse el entorno exterior de Gran Vía")
 	assert(not bus.hud.phone_panel.visible, "En el bus el teléfono empieza guardado hasta pulsar E")
 	bus._pull_out_phone()
 	assert(bus.hud.phone_panel.visible, "Al sacar el teléfono debe mostrarse en el HUD")
+	bus._activate_bus_exit()
+	assert(not bus.player.static_mode and bus.player.head_bob_enabled, "Al detenerse el bus, Patrick debe levantarse para caminar a la salida")
+	assert(bus.bus_exit_area.monitoring, "La puerta de salida del bus debe activarse")
 	bus.queue_free()
 	await process_frame
 
@@ -259,20 +270,33 @@ func _test_act1_flow() -> void:
 	await process_frame
 	assert(not streets.player.static_mode and streets.player.head_bob_enabled, "En las calles Player debe caminar con head-bobbing")
 	assert(streets.get_node_or_null("StreetGeometry/EnviroGranVia") != null, "Acto 1 Calles debe cargar EnviroGranVia")
+	assert(streets.get_node_or_null("StreetGeometry/EnviroGranViaNorth") != null and streets.get_node_or_null("StreetGeometry/EnviroGranViaSouth") != null, "Acto 1 Calles debe repetir EnviroGranVia hacia ambos lados")
+	assert(streets.get_node_or_null("NightBusParked") != null and streets.get_node_or_null("BusReturnArea") != null, "Acto 1 Calles debe mostrar el autobús estacionado para regresar")
 	streets._collect_gatorade()
-	assert(root.get_node("GameState").has_gatorade, "Gatorade debe quedar registrado en GameState")
+	assert(gs.has_gatorade, "Gatorade debe quedar registrado en GameState")
 	assert(streets.hud.item_badge.visible, "El sprite del Gatorade debe mostrarse en el HUD al recogerlo")
 	streets._collect_pizzas()
-	assert(root.get_node("GameState").pizzas_carried == 3, "Deben recogerse 3 pizzas")
+	assert(gs.pizzas_carried == 3, "Deben recogerse 3 pizzas")
 	assert(not streets.player.strafe_enabled, "Strafe se desactiva para equilibrar pizzas con A/D")
 	streets._collect_medkit()
-	assert(root.get_node("GameState").body.bandages == 3, "Botiquín en calles debe sumar insumos")
+	assert(gs.body.bandages == 3, "Botiquín en calles debe sumar insumos")
 	streets._drop_top_pizza()
-	assert(root.get_node("GameState").pizzas_carried == 2, "Al caer una pizza deben quedar 2")
+	assert(gs.pizzas_carried == 2, "Al caer una pizza deben quedar 2")
 	assert(streets.fallen_pizza.visible, "La pizza caída debe aparecer en la calle")
 	assert(streets.player.strafe_enabled, "Strafe debe reactivarse tras caer la pizza")
+	streets._on_bus_return_entered(streets.player)
+	assert(streets._in_bus_return_zone, "Entrar a BusReturnArea debe habilitar volver al autobús")
+	streets._return_to_bus_good_ending()
+	await streets.get_tree().create_timer(0.55).timeout
+	assert(streets.good_ending_layer.visible and gs.is_ending_unlocked(5), "Volver al autobús en Acto 1 debe desbloquear el Único Final Bueno (Final 5)")
 	streets.queue_free()
 	await process_frame
+
+	gs._unlocked_endings[5] = prev_end5
+	if had_backup_act1:
+		prev_cfg_act1.save(gs.ENDINGS_SAVE_PATH)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.ENDINGS_SAVE_PATH))
 
 	var house: Node3D = (load("res://scenes/acts/act2_house.tscn") as PackedScene).instantiate()
 	root.add_child(house)
@@ -320,6 +344,7 @@ func _test_act1_flow() -> void:
 	await process_frame
 	assert(not backrooms.shadow_entity.visible, "En Acto 4 ShadowEntity empieza oculta hasta avanzar por los pasillos")
 	assert(backrooms.backrooms_shell.get_node_or_null("EnviroBackrooms") != null, "Acto 4 Backrooms debe usar EnviroBackrooms")
+	assert(backrooms.backrooms_shell.get_node_or_null("EnviroBackroomsRepNorth") != null, "Acto 4 Backrooms debe repetir EnviroBackrooms para cubrir el horizonte")
 	assert(backrooms.shadow_entity.get_node_or_null("DemonModel") != null, "Acto 4 ShadowEntity debe usar DemonModel")
 	assert(backrooms._flashback_paths.size() == 61, "Debe descubrir los 61 flashbacks en assets/flashbacks (hay %d)" % backrooms._flashback_paths.size())
 	assert(backrooms.flashback_layer.layer > backrooms.hud.layer, "FlashbackLayer debe renderizarse por encima del HUD")
@@ -358,6 +383,7 @@ func _test_act1_flow() -> void:
 	root.add_child(boss)
 	await process_frame
 	assert(boss.hud.boss_panel.visible and is_equal_approx(root.get_node("GameState").boss_hp, 100.0), "Acto 5 debe iniciar BossPanel con ESSEL al 100%")
+	assert(boss.get_node_or_null("ArenaShell/Ceiling") != null, "Acto 5 debe tener techo para no ver el vacío arriba")
 	boss.boss_node.global_position = boss.player.global_position + Vector3(0.0, 0.0, -2.0)
 	root.get_node("GameState").body.set_target_zone(BodySystem.TargetZone.LEGS)
 	boss._on_attack_input()
@@ -378,12 +404,12 @@ func _test_act1_flow() -> void:
 	assert(not boss.hud.center_meter.visible, "Al ganar el QTE debe continuar el combate")
 	boss.queue_free()
 
-	var gs: Node = root.get_node("GameState")
 	var had_backup: bool = FileAccess.file_exists(gs.ENDINGS_SAVE_PATH)
 	var prev_cfg := ConfigFile.new()
 	if had_backup:
 		prev_cfg.load(gs.ENDINGS_SAVE_PATH)
 	var prev_end2: bool = gs.is_ending_unlocked(2)
+	var prev_end3: bool = gs.is_ending_unlocked(3)
 
 	var hospital: Node3D = (load("res://scenes/acts/act6_hospital.tscn") as PackedScene).instantiate()
 	root.add_child(hospital)
@@ -400,6 +426,7 @@ func _test_act1_flow() -> void:
 	root.add_child(doom)
 	await process_frame
 	assert(doom._demons.size() == 8 and not doom.victory_layer.visible, "Acto 7 DOOM debe instanciar 8 demonios y ocultar victoria al inicio")
+	assert(doom.get_node_or_null("StreetGeometry/EnviroGranViaNorth") != null and doom.get_node_or_null("StreetGeometry/EnviroGranViaSouth") != null, "Acto 7 debe repetir el entorno de la calle")
 	var first_demon: Node3D = doom._demons[0]["node"]
 	doom.player.look_at(Vector3(first_demon.global_position.x, doom.player.global_position.y, first_demon.global_position.z), Vector3.UP)
 	doom.player.camera.rotation.x = -0.04
@@ -413,6 +440,7 @@ func _test_act1_flow() -> void:
 	doom.queue_free()
 
 	gs._unlocked_endings[2] = prev_end2
+	gs._unlocked_endings[3] = prev_end3
 	if had_backup:
 		prev_cfg.save(gs.ENDINGS_SAVE_PATH)
 	else:
