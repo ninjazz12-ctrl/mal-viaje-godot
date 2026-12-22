@@ -125,6 +125,7 @@ var _unlocked_endings: Dictionary = {
 	3: false,
 	4: false
 }
+var _is_loading_scene: bool = false
 
 
 func _ready() -> void:
@@ -166,17 +167,87 @@ func go_to_menu() -> void:
 
 
 func go_to_scene(scene_path: String, act_number: int = -1) -> void:
+	if _is_loading_scene:
+		return
 	if act_number >= 0:
 		current_act = act_number
-		if act_number > highest_act_reached and act_number <= 6:
+		if act_number > highest_act_reached and act_number <= 7:
 			highest_act_reached = act_number
 			save_endings()
 	if not ResourceLoader.exists(scene_path):
 		push_error("GameState: escena no encontrada en %s" % scene_path)
 		return
-	var err: Error = get_tree().change_scene_to_file(scene_path)
+	_load_scene_async(scene_path)
+
+
+func _load_scene_async(scene_path: String) -> void:
+	_is_loading_scene = true
+	get_tree().paused = false
+
+	var loader_ui: Node = get_node_or_null("/root/LoadingScreen")
+	if loader_ui != null and loader_ui.has_method("begin_loading"):
+		loader_ui.begin_loading(scene_path)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+	var req_err: Error = ResourceLoader.load_threaded_request(scene_path, "PackedScene", false)
+	if req_err != OK:
+		push_warning("GameState: load_threaded_request falló (%d), usando cambio directo" % req_err)
+		var fallback_err: Error = get_tree().change_scene_to_file(scene_path)
+		if fallback_err != OK:
+			push_error("GameState: error al cambiar a %s (código %d)" % [scene_path, fallback_err])
+		await get_tree().process_frame
+		if loader_ui != null and loader_ui.has_method("finish_loading"):
+			await loader_ui.finish_loading(0.2)
+		_is_loading_scene = false
+		return
+
+	var progress: Array = []
+	var packed: PackedScene = null
+	var start_ms: int = Time.get_ticks_msec()
+	var is_headless: bool = DisplayServer.get_name() == "headless"
+
+	while true:
+		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(scene_path, progress)
+		var ratio: float = float(progress[0]) if not progress.is_empty() else 0.0
+		if loader_ui != null and loader_ui.has_method("update_load_progress"):
+			loader_ui.update_load_progress(ratio)
+
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			packed = ResourceLoader.load_threaded_get(scene_path) as PackedScene
+			break
+		if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			push_warning("GameState: carga en hilo falló para %s (status=%d)" % [scene_path, status])
+			break
+		await get_tree().process_frame
+
+	# Mantener un instante mínimo visible para que el jugador perciba la transición fluida.
+	if not is_headless and loader_ui != null:
+		var elapsed_ms: int = Time.get_ticks_msec() - start_ms
+		if elapsed_ms < 220:
+			if loader_ui.has_method("set_finalizing"):
+				loader_ui.set_finalizing()
+			await get_tree().create_timer(float(220 - elapsed_ms) / 1000.0).timeout
+		else:
+			if loader_ui.has_method("set_finalizing"):
+				loader_ui.set_finalizing()
+			await get_tree().process_frame
+
+	var err: Error = OK
+	if packed != null:
+		err = get_tree().change_scene_to_packed(packed)
+	else:
+		err = get_tree().change_scene_to_file(scene_path)
+
 	if err != OK:
 		push_error("GameState: error al cambiar a %s (código %d)" % [scene_path, err])
+
+	# Dejar que la nueva escena renderice sus primeros frames detrás del overlay antes de desvanecerlo.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if loader_ui != null and loader_ui.has_method("finish_loading"):
+		await loader_ui.finish_loading(0.0 if is_headless else 0.24)
+	_is_loading_scene = false
 
 
 func unlock_ending(ending_id: int) -> void:

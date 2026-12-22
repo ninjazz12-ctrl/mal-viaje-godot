@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act2_house.gd" id="1_act2_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
@@ -102,6 +102,10 @@ size = Vector2(0.16, 0.11)
 [sub_resource type="BoxMesh" id="BoxMesh_phone3d"]
 size = Vector3(0.16, 0.3, 0.04)
 
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_npc"]
+radius = 0.34
+height = 1.65
+
 [node name="Act2House" type="Node3D"]
 script = ExtResource("1_act2_script")
 
@@ -118,26 +122,37 @@ omni_range = 16.0
 
 [node name="Floor" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
 size = Vector3(10, 0.2, 10)
 material = SubResource("StandardMaterial3D_wood")
 
 [node name="Ceiling" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1, 0)
+use_collision = true
 size = Vector3(10, 0.2, 10)
 material = SubResource("StandardMaterial3D_wall")
 
 [node name="BackWall" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, -4.5)
+use_collision = true
+size = Vector3(10, 4.2, 0.2)
+material = SubResource("StandardMaterial3D_wall")
+
+[node name="FrontWall" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 4.5)
+use_collision = true
 size = Vector3(10, 4.2, 0.2)
 material = SubResource("StandardMaterial3D_wall")
 
 [node name="LeftWall" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2.05, 0)
+use_collision = true
 size = Vector3(0.2, 4.2, 10)
 material = SubResource("StandardMaterial3D_wall")
 
 [node name="RightWall" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2.05, 0)
+use_collision = true
 size = Vector3(0.2, 4.2, 10)
 material = SubResource("StandardMaterial3D_wall")
 
@@ -170,11 +185,13 @@ material = SubResource("StandardMaterial3D_fan")
 
 [node name="Sofa" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3, 0.45, -3.5)
+use_collision = true
 size = Vector3(2.6, 0.85, 1.1)
 material = SubResource("StandardMaterial3D_sofa")
 
 [node name="CoffeeTable" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.24, -1.6)
+use_collision = true
 size = Vector3(1.7, 0.45, 1)
 material = SubResource("StandardMaterial3D_table")
 
@@ -214,6 +231,7 @@ surface_material_override/0 = SubResource("StandardMaterial3D_lsd_tab")
 transform = Transform3D(0.878, 0, -0.479, 0, 1, 0, 0.479, 0, 0.878, 3.1, 0.85, -2.5)
 
 [node name="TVBox" type="CSGBox3D" parent="RoomGeometry/TV"]
+use_collision = true
 size = Vector3(1.1, 0.9, 0.85)
 material = SubResource("StandardMaterial3D_tv_case")
 
@@ -222,30 +240,40 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.43)
 mesh = SubResource("BoxMesh_tv_screen")
 surface_material_override/0 = SubResource("StandardMaterial3D_tv_screen")
 
-[node name="AngelaVisual" type="Node3D" parent="."]
-transform = Transform3D(0.969, 0, 0.247, 0, 1, 0, -0.247, 0, 0.969, -1.1, 0, -2.5)
+[node name="EffectsContainer" type="Node3D" parent="."]
 
-[node name="Head" type="CSGBox3D" parent="AngelaVisual"]
+[node name="AngelaVisual" type="CharacterBody3D" parent="."]
+transform = Transform3D(0.969, 0, 0.247, 0, 1, 0, -0.247, 0, 0.969, -1.1, 0, -2.5)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="AngelaVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+shape = SubResource("CapsuleShape3D_npc")
+
+[node name="BodyRig" type="Node3D" parent="AngelaVisual"]
+
+[node name="Head" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
 size = Vector3(0.52, 0.48, 0.48)
 material = SubResource("StandardMaterial3D_skin")
 
-[node name="EyeL" type="CSGBox3D" parent="AngelaVisual"]
+[node name="EyeL" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.2, 0.24)
 size = Vector3(0.1, 0.12, 0.03)
 material = SubResource("StandardMaterial3D_eye_angela")
 
-[node name="EyeR" type="CSGBox3D" parent="AngelaVisual"]
+[node name="EyeR" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.2, 0.24)
 size = Vector3(0.1, 0.12, 0.03)
 material = SubResource("StandardMaterial3D_eye_angela")
 
-[node name="HairTop" type="CSGBox3D" parent="AngelaVisual"]
+[node name="HairTop" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.44, -0.02)
 size = Vector3(0.58, 0.16, 0.54)
 material = SubResource("StandardMaterial3D_angela_hair")
 
-[node name="HairBack" type="CSGCylinder3D" parent="AngelaVisual"]
+[node name="HairBack" type="CSGCylinder3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.26)
 radius = 0.34
 height = 0.9
@@ -253,7 +281,7 @@ cone = true
 sides = 5
 material = SubResource("StandardMaterial3D_angela_hair")
 
-[node name="Halo" type="CSGTorus3D" parent="AngelaVisual"]
+[node name="Halo" type="CSGTorus3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
 inner_radius = 0.21
 outer_radius = 0.28
@@ -261,7 +289,7 @@ sides = 8
 ring_sides = 5
 material = SubResource("StandardMaterial3D_halo")
 
-[node name="Torso" type="CSGCylinder3D" parent="AngelaVisual"]
+[node name="Torso" type="CSGCylinder3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
 radius = 0.3
 height = 0.62
@@ -269,7 +297,7 @@ cone = true
 sides = 5
 material = SubResource("StandardMaterial3D_angela_shirt")
 
-[node name="Skirt" type="CSGCylinder3D" parent="AngelaVisual"]
+[node name="Skirt" type="CSGCylinder3D" parent="AngelaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
 radius = 0.36
 height = 0.28
@@ -281,30 +309,38 @@ material = SubResource("StandardMaterial3D_angela_skirt")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
 display_name = "Angela"
 
-[node name="AioriaVisual" type="Node3D" parent="."]
+[node name="AioriaVisual" type="CharacterBody3D" parent="."]
 transform = Transform3D(0.939, 0, -0.343, 0, 1, 0, 0.343, 0, 0.939, 1.2, 0, -2.7)
+collision_layer = 3
+collision_mask = 3
 
-[node name="Head" type="CSGBox3D" parent="AioriaVisual"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="AioriaVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+shape = SubResource("CapsuleShape3D_npc")
+
+[node name="BodyRig" type="Node3D" parent="AioriaVisual"]
+
+[node name="Head" type="CSGBox3D" parent="AioriaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
 size = Vector3(0.52, 0.48, 0.48)
 material = SubResource("StandardMaterial3D_skin")
 
-[node name="EyeL" type="CSGBox3D" parent="AioriaVisual"]
+[node name="EyeL" type="CSGBox3D" parent="AioriaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.2, 0.24)
 size = Vector3(0.1, 0.12, 0.03)
 material = SubResource("StandardMaterial3D_eye_aioria")
 
-[node name="EyeR" type="CSGBox3D" parent="AioriaVisual"]
+[node name="EyeR" type="CSGBox3D" parent="AioriaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.2, 0.24)
 size = Vector3(0.1, 0.12, 0.03)
 material = SubResource("StandardMaterial3D_eye_aioria")
 
-[node name="HairTop" type="CSGBox3D" parent="AioriaVisual"]
+[node name="HairTop" type="CSGBox3D" parent="AioriaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.44, -0.02)
 size = Vector3(0.58, 0.16, 0.54)
 material = SubResource("StandardMaterial3D_aioria_hair")
 
-[node name="HairBack" type="CSGCylinder3D" parent="AioriaVisual"]
+[node name="HairBack" type="CSGCylinder3D" parent="AioriaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.22, -0.26)
 radius = 0.3
 height = 0.45
@@ -312,7 +348,7 @@ cone = true
 sides = 5
 material = SubResource("StandardMaterial3D_aioria_hair")
 
-[node name="Torso" type="CSGCylinder3D" parent="AioriaVisual"]
+[node name="Torso" type="CSGCylinder3D" parent="AioriaVisual/BodyRig"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
 radius = 0.3
 height = 0.62

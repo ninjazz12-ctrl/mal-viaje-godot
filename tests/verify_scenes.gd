@@ -13,6 +13,7 @@ func _run_all() -> void:
 	_test_body_system()
 	_test_sound_manager()
 	_test_pixel_overlay()
+	await _test_loading_screen()
 	_test_scenes_instantiate()
 	await _test_hud_and_player_behavior()
 	await _test_act1_flow()
@@ -154,11 +155,27 @@ func _test_pixel_overlay() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.SETTINGS_SAVE_PATH))
 
 
+func _test_loading_screen() -> void:
+	var ls: CanvasLayer = root.get_node_or_null("LoadingScreen") as CanvasLayer
+	assert(ls != null, "Autoload LoadingScreen debe existir en /root")
+	assert(ls.layer == 100, "LoadingScreen debe renderizarse por encima del HUD y PixelOverlay")
+	ls.begin_loading(root.get_node("GameState").ACT3_ROOM_SCENE)
+	assert(ls.visible and ls.act_title_label.text.contains("ACTO 3"), "LoadingScreen debe mostrar título del acto")
+	ls.update_load_progress(0.55)
+	ls._process(0.4)
+	assert(ls.progress_bar.value > 0.0 and not ls.eta_label.text.is_empty(), "LoadingScreen debe actualizar barra y ETA")
+	ls.set_finalizing()
+	await ls.finish_loading(0.0)
+	assert(not ls.visible, "LoadingScreen debe ocultarse al finalizar")
+	print("[OK] LoadingScreen animado y ETA verificados")
+
+
 func _test_scenes_instantiate() -> void:
 	var scene_paths: Array[String] = [
 		"res://scenes/ui/hud.tscn",
 		"res://scenes/ui/options_menu.tscn",
 		"res://scenes/ui/pixel_overlay.tscn",
+		"res://scenes/ui/loading_screen.tscn",
 		"res://scenes/ui/nametag_3d.tscn",
 		"res://scenes/player/player.tscn",
 		"res://scenes/main_menu.tscn",
@@ -288,9 +305,29 @@ func _test_act1_flow() -> void:
 	assert(not house.hud.phone_panel.visible and house.phone_3d.visible, "Al lanzar teléfono debe ocultarse UI y volar Phone3D")
 	house._start_npc_fight()
 	assert(house.hud.hands_layer.visible, "En la pelea deben verse los puños")
-	for p: int in 5:
+	assert(not house.player.static_mode, "En la pelea Patrick debe poder moverse y apuntar con físicas")
+	assert(house.angela_visual is CharacterBody3D and house.aioria_visual is CharacterBody3D, "Angela y Aioria deben usar CharacterBody3D con colisiones")
+	var dist_before: float = house.angela_visual.global_position.distance_to(house.player.global_position)
+	for _step: int in 8:
+		house._step_npcs_physics(0.1)
+	var dist_after: float = house.angela_visual.global_position.distance_to(house.player.global_position)
+	assert(dist_after < dist_before, "Las chicas deben acercarse físicamente hacia Patrick")
+	# Acerca a Angela frente a Patrick para probar impacto, sangre, retroceso y caída final.
+	house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
+	await physics_frame
+	house._punch_npc()
+	assert(house._fight_hits == 1 and house._blood_bursts_spawned >= 1, "El golpe debe generar partículas de sangre y contar impacto")
+	assert(house.angela_visual.velocity.length() > 1.0, "El golpe debe aplicar impulso físico de retroceso")
+	for _p: int in 4:
+		house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
 		house._punch_npc()
-	assert(not house.hud.hands_layer.visible, "Tras el último golpe se pone todo negro y oculta las manos")
+	assert(house._phase == house.Act2Phase.KNOCKDOWN_REALIZATION, "El último golpe debe activar la caída y reacción")
+	assert(bool(house._fallen_npc.get("knocked_down", false)), "La chica debe quedar caída y no levantarse")
+	assert(house.hud.subtitle_label.text.contains("Oh no"), "Patrick debe decir 'Oh no...' tras el último golpe")
+	assert(not house.hud.hands_layer.visible, "Tras el último golpe deben ocultarse los puños")
+	for _fall: int in 15:
+		house._step_npcs_physics(0.05)
+	assert(bool(house._fallen_npc.get("knocked_down", false)) and float(house._fallen_npc.get("fall_angle", 0.0)) <= -1.4, "La chica caída debe quedarse tendida en el suelo sin levantarse")
 	house.queue_free()
 	await process_frame
 

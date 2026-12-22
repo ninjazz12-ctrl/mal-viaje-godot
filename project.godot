@@ -13,12 +13,15 @@ config_version=5
 config/name="Mal Presentimiento: Essel"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
 
 [autoload]
 
 GameState="*res://scripts/game_state.gd"
 SoundManager="*res://scripts/sound_manager.gd"
 PixelOverlay="*res://scenes/ui/pixel_overlay.tscn"
+LoadingScreen="*res://scenes/ui/loading_screen.tscn"
 
 [display]
 
@@ -67,3 +70,4 @@ interact={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
