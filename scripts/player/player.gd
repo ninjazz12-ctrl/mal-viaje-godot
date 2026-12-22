@@ -6,6 +6,8 @@ signal stepped
 @export_group("Movimiento")
 @export var move_speed: float = 6.0
 @export var gravity: float = 18.0
+@export var jump_enabled: bool = true
+@export var jump_velocity: float = 6.3
 @export var mouse_sensitivity: float = 0.0024
 @export var strafe_enabled: bool = true
 @export var capture_mouse_on_ready: bool = false
@@ -111,6 +113,9 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+	elif jump_enabled and Input.is_action_just_pressed("jump"):
+		velocity.y = jump_velocity
+		stepped.emit()
 
 	var forward_input: float = Input.get_axis("move_forward", "move_back")
 	var strafe_input: float = Input.get_axis("move_left", "move_right") if strafe_enabled else 0.0

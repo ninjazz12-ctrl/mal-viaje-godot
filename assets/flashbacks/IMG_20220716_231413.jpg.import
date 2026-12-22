@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c61gq72ug4sbn"
-path="res://.godot/imported/IMG_20220716_231413.jpg-300141a9535e50432b0f4689af78fd4d.ctex"
+path.s3tc="res://.godot/imported/IMG_20220716_231413.jpg-300141a9535e50432b0f4689af78fd4d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/flashbacks/IMG_20220716_231413.jpg"
-dest_files=["res://.godot/imported/IMG_20220716_231413.jpg-300141a9535e50432b0f4689af78fd4d.ctex"]
+dest_files=["res://.godot/imported/IMG_20220716_231413.jpg-300141a9535e50432b0f4689af78fd4d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=720
 detect_3d/compress_to=1

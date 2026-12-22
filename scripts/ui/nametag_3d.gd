@@ -17,7 +17,14 @@ extends Node3D
 
 
 func _ready() -> void:
+	if backdrop != null and backdrop.mesh != null:
+		backdrop.mesh = backdrop.mesh.duplicate()
 	_sync_nametag()
+
+
+func set_tag_color(color: Color) -> void:
+	if label_3d != null:
+		label_3d.modulate = color
 
 
 func _sync_nametag() -> void:
@@ -25,5 +32,5 @@ func _sync_nametag() -> void:
 	label_3d.modulate = name_color
 	var quad := backdrop.mesh as QuadMesh
 	if quad != null:
-		var width: float = maxf(0.45, float(display_name.length()) * 0.105 + 0.16)
-		quad.size = Vector2(width, 0.23)
+		var width: float = maxf(0.45, float(display_name.length()) * 0.11 + 0.18)
+		quad.size = Vector2(width, 0.24)

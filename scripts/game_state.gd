@@ -7,12 +7,22 @@ signal room_loop_changed(new_loop_count: int)
 signal boss_player_hp_changed(current_hp: int, max_hp: int)
 signal boss_hp_changed(current_hp: float, max_hp: float)
 signal ending_unlocked(ending_id: int)
+signal achievement_unlocked(achievement_id: String)
 signal settings_changed
 
 const ENDINGS_SAVE_PATH: String = "user://endings.cfg"
 const SETTINGS_SAVE_PATH: String = "user://settings.cfg"
 const ENDINGS_SECTION: String = "endings"
+const ACHIEVEMENTS_SECTION: String = "achievements"
 const STATE_SECTION: String = "meta"
+
+const ACHIEVEMENTS_META: Dictionary = {
+	"pizza_god": {
+		"name": "EQUILIBRIO IMPOSIBLE",
+		"desc": "Superaste la tormenta de equilibrio y llegaste con las 3 pizzas intactas.",
+		"hidden": true
+	}
+}
 
 const PIXEL_RES_PRESETS: Array[Dictionary] = [
 	{"label": "Muy Alto (180p)", "height": 180.0},
@@ -131,6 +141,10 @@ var _unlocked_endings: Dictionary = {
 	4: false,
 	5: false
 }
+var _unlocked_achievements: Dictionary = {
+	"pizza_god": false
+}
+var _is_loading_scene: bool = false
 
 
 func _ready() -> void:
@@ -172,17 +186,87 @@ func go_to_menu() -> void:
 
 
 func go_to_scene(scene_path: String, act_number: int = -1) -> void:
+	if _is_loading_scene:
+		return
 	if act_number >= 0:
 		current_act = act_number
-		if act_number > highest_act_reached and act_number <= 6:
+		if act_number > highest_act_reached and act_number <= 7:
 			highest_act_reached = act_number
 			save_endings()
 	if not ResourceLoader.exists(scene_path):
 		push_error("GameState: escena no encontrada en %s" % scene_path)
 		return
-	var err: Error = get_tree().change_scene_to_file(scene_path)
+	_load_scene_async(scene_path)
+
+
+func _load_scene_async(scene_path: String) -> void:
+	_is_loading_scene = true
+	get_tree().paused = false
+
+	var loader_ui: Node = get_node_or_null("/root/LoadingScreen")
+	if loader_ui != null and loader_ui.has_method("begin_loading"):
+		loader_ui.begin_loading(scene_path)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+	var req_err: Error = ResourceLoader.load_threaded_request(scene_path, "PackedScene", false)
+	if req_err != OK:
+		push_warning("GameState: load_threaded_request falló (%d), usando cambio directo" % req_err)
+		var fallback_err: Error = get_tree().change_scene_to_file(scene_path)
+		if fallback_err != OK:
+			push_error("GameState: error al cambiar a %s (código %d)" % [scene_path, fallback_err])
+		await get_tree().process_frame
+		if loader_ui != null and loader_ui.has_method("finish_loading"):
+			await loader_ui.finish_loading(0.2)
+		_is_loading_scene = false
+		return
+
+	var progress: Array = []
+	var packed: PackedScene = null
+	var start_ms: int = Time.get_ticks_msec()
+	var is_headless: bool = DisplayServer.get_name() == "headless"
+
+	while true:
+		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(scene_path, progress)
+		var ratio: float = float(progress[0]) if not progress.is_empty() else 0.0
+		if loader_ui != null and loader_ui.has_method("update_load_progress"):
+			loader_ui.update_load_progress(ratio)
+
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			packed = ResourceLoader.load_threaded_get(scene_path) as PackedScene
+			break
+		if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			push_warning("GameState: carga en hilo falló para %s (status=%d)" % [scene_path, status])
+			break
+		await get_tree().process_frame
+
+	# Mantener un instante mínimo visible para que el jugador perciba la transición fluida.
+	if not is_headless and loader_ui != null:
+		var elapsed_ms: int = Time.get_ticks_msec() - start_ms
+		if elapsed_ms < 220:
+			if loader_ui.has_method("set_finalizing"):
+				loader_ui.set_finalizing()
+			await get_tree().create_timer(float(220 - elapsed_ms) / 1000.0).timeout
+		else:
+			if loader_ui.has_method("set_finalizing"):
+				loader_ui.set_finalizing()
+			await get_tree().process_frame
+
+	var err: Error = OK
+	if packed != null:
+		err = get_tree().change_scene_to_packed(packed)
+	else:
+		err = get_tree().change_scene_to_file(scene_path)
+
 	if err != OK:
 		push_error("GameState: error al cambiar a %s (código %d)" % [scene_path, err])
+
+	# Dejar que la nueva escena renderice sus primeros frames detrás del overlay antes de desvanecerlo.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if loader_ui != null and loader_ui.has_method("finish_loading"):
+		await loader_ui.finish_loading(0.0 if is_headless else 0.24)
+	_is_loading_scene = false
 
 
 func unlock_ending(ending_id: int) -> void:
@@ -219,6 +303,35 @@ func get_ending_meta(ending_id: int) -> Dictionary:
 	return ENDINGS_META.get(ending_id, {})
 
 
+func unlock_achievement(achievement_id: String) -> bool:
+	if not ACHIEVEMENTS_META.has(achievement_id):
+		push_warning("GameState: achievement_id inválido (%s)" % achievement_id)
+		return false
+	var was_unlocked: bool = bool(_unlocked_achievements.get(achievement_id, false))
+	_unlocked_achievements[achievement_id] = true
+	save_endings()
+	if not was_unlocked:
+		achievement_unlocked.emit(achievement_id)
+		return true
+	return false
+
+
+func is_achievement_unlocked(achievement_id: String) -> bool:
+	return bool(_unlocked_achievements.get(achievement_id, false))
+
+
+func get_unlocked_achievements() -> Array[String]:
+	var result: Array[String] = []
+	for ach_id: String in ACHIEVEMENTS_META.keys():
+		if is_achievement_unlocked(ach_id):
+			result.append(ach_id)
+	return result
+
+
+func get_achievement_meta(achievement_id: String) -> Dictionary:
+	return ACHIEVEMENTS_META.get(achievement_id, {})
+
+
 func load_endings() -> void:
 	var cfg := ConfigFile.new()
 	var err: Error = cfg.load(ENDINGS_SAVE_PATH)
@@ -226,14 +339,18 @@ func load_endings() -> void:
 		return
 	for id: int in [1, 2, 3, 4, 5]:
 		_unlocked_endings[id] = bool(cfg.get_value(ENDINGS_SECTION, "ending_%d" % id, false))
+	for ach_id: String in ACHIEVEMENTS_META.keys():
+		_unlocked_achievements[ach_id] = bool(cfg.get_value(ACHIEVEMENTS_SECTION, ach_id, false))
 	permanent_glitch_loop = bool(cfg.get_value(STATE_SECTION, "permanent_glitch_loop", false))
-	highest_act_reached = clampi(int(cfg.get_value(STATE_SECTION, "highest_act_reached", 1)), 1, 6)
+	highest_act_reached = clampi(int(cfg.get_value(STATE_SECTION, "highest_act_reached", 1)), 1, 7)
 
 
 func save_endings() -> Error:
 	var cfg := ConfigFile.new()
 	for id: int in [1, 2, 3, 4, 5]:
 		cfg.set_value(ENDINGS_SECTION, "ending_%d" % id, bool(_unlocked_endings.get(id, false)))
+	for ach_id: String in ACHIEVEMENTS_META.keys():
+		cfg.set_value(ACHIEVEMENTS_SECTION, ach_id, bool(_unlocked_achievements.get(ach_id, false)))
 	cfg.set_value(STATE_SECTION, "permanent_glitch_loop", permanent_glitch_loop)
 	cfg.set_value(STATE_SECTION, "highest_act_reached", highest_act_reached)
 	var err: Error = cfg.save(ENDINGS_SAVE_PATH)
@@ -315,6 +432,7 @@ func _ensure_default_input_actions() -> void:
 		"move_left": [KEY_A, KEY_LEFT],
 		"move_right": [KEY_D, KEY_RIGHT],
 		"interact": [KEY_E, KEY_SPACE],
+		"jump": [KEY_SPACE],
 		"sprint": [KEY_SHIFT],
 		"shove_dash": [KEY_Q],
 		"cycle_target": [KEY_TAB],

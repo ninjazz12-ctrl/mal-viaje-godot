@@ -4,6 +4,7 @@ extends Node3D
 enum BackroomsStage { EXPLORING, FINAL_CHASE, REACHED_EXIT, CAUGHT }
 
 const FLASHBACK_DIR: String = "res://assets/flashbacks"
+const FLASHBACK_PREFETCH_AHEAD: int = 5
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
 const STALKER_CHASE_SPEED: float = 4.25
 const STALKER_CATCH_DIST: float = 1.25
@@ -37,6 +38,8 @@ var _in_medkit_zone: bool = false
 var _stalker_stun: float = 0.0
 var _shove_cooldown: float = 0.0
 var _flashback_paths: Array[String] = []
+var _flashback_cache: Dictionary = {}
+var _flashback_pending: Array[String] = []
 var _flashback_index: int = 0
 var _flashback_cooldown: float = 3.2
 var _burst_remaining: int = 0
@@ -51,6 +54,7 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	_init_flashbacks()
+	_schedule_flashback_prefetch()
 	GameState.current_act = 4
 	GameState.trip_intensity = 0.24 if GameState.permanent_glitch_loop else 0.14
 
@@ -96,6 +100,7 @@ func _process(delta: float) -> void:
 		return
 
 	_update_fluorescent_flicker()
+	_poll_flashback_prefetch()
 	_update_flashbacks(delta)
 
 	var p_pos: Vector3 = player.global_position
@@ -344,6 +349,8 @@ func _exit_tree() -> void:
 		GameState.body.collapsed.disconnect(_on_body_collapsed)
 	if flashback_image != null:
 		flashback_image.texture = null
+	_flashback_cache.clear()
+	_flashback_pending.clear()
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.stop_demon_voice()
@@ -395,11 +402,56 @@ func _shuffle_flashbacks() -> void:
 func _pop_next_flashback_texture() -> Texture2D:
 	if _flashback_paths.is_empty():
 		return null
+	_poll_flashback_prefetch()
 	var path: String = _flashback_paths[_flashback_index]
 	_flashback_index += 1
 	if _flashback_index >= _flashback_paths.size():
 		_shuffle_flashbacks()
-	return load(path) as Texture2D
+
+	var tex: Texture2D = _flashback_cache.get(path, null) as Texture2D
+	if tex == null:
+		if _flashback_pending.has(path):
+			var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				tex = ResourceLoader.load_threaded_get(path) as Texture2D
+				_flashback_pending.erase(path)
+		if tex == null:
+			# Fallback seguro (en especial en tests headless antes de que termine el hilo).
+			tex = load(path) as Texture2D
+		if tex != null:
+			_flashback_cache[path] = tex
+
+	_schedule_flashback_prefetch()
+	return tex
+
+
+func _schedule_flashback_prefetch() -> void:
+	if _flashback_paths.is_empty():
+		return
+	var total: int = _flashback_paths.size()
+	var ahead: int = mini(FLASHBACK_PREFETCH_AHEAD, total)
+	for offset: int in ahead:
+		var idx: int = (_flashback_index + offset) % total
+		var path: String = _flashback_paths[idx]
+		if _flashback_cache.has(path) or _flashback_pending.has(path):
+			continue
+		if ResourceLoader.load_threaded_request(path, "Texture2D", false) == OK:
+			_flashback_pending.append(path)
+
+
+func _poll_flashback_prefetch() -> void:
+	if _flashback_pending.is_empty():
+		return
+	var still_pending: Array[String] = []
+	for path: String in _flashback_pending:
+		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var tex: Texture2D = ResourceLoader.load_threaded_get(path) as Texture2D
+			if tex != null:
+				_flashback_cache[path] = tex
+		elif status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			still_pending.append(path)
+	_flashback_pending = still_pending
 
 
 func _queue_flashback_burst(count: int, min_hold: float, max_hold: float, alpha: float) -> void:

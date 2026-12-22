@@ -13,6 +13,7 @@ func _run_all() -> void:
 	_test_body_system()
 	_test_sound_manager()
 	_test_pixel_overlay()
+	await _test_loading_screen()
 	_test_scenes_instantiate()
 	await _test_hud_and_player_behavior()
 	await _test_act1_flow()
@@ -37,18 +38,25 @@ func _test_game_state() -> void:
 	var had_backup: bool = backup.load(gs.ENDINGS_SAVE_PATH) == OK
 	gs.unlock_ending(3)
 	assert(gs.is_ending_unlocked(3), "Final 3 debe marcarse como desbloqueado")
+	gs.unlock_achievement("pizza_god")
+	assert(gs.is_achievement_unlocked("pizza_god"), "Logro oculto pizza_god debe marcarse como desbloqueado")
 
 	var gs_reload: Node = (load("res://scripts/game_state.gd") as GDScript).new()
 	gs_reload.load_endings()
 	assert(gs_reload.is_ending_unlocked(3), "Final 3 debe persistir en user://endings.cfg")
+	assert(gs_reload.is_achievement_unlocked("pizza_god"), "Logro oculto pizza_god debe persistir en user://endings.cfg")
 	gs_reload.free()
 
 	if had_backup:
 		backup.save(gs.ENDINGS_SAVE_PATH)
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.ENDINGS_SAVE_PATH))
+	gs.load_endings()
+	if not had_backup:
+		gs._unlocked_endings[3] = false
+		gs._unlocked_achievements["pizza_god"] = false
 	gs.reset_run_state()
-	print("[OK] GameState y persistencia user://endings.cfg")
+	print("[OK] GameState, logros ocultos y persistencia user://endings.cfg")
 
 
 func _test_body_system() -> void:
@@ -154,11 +162,27 @@ func _test_pixel_overlay() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.SETTINGS_SAVE_PATH))
 
 
+func _test_loading_screen() -> void:
+	var ls: CanvasLayer = root.get_node_or_null("LoadingScreen") as CanvasLayer
+	assert(ls != null, "Autoload LoadingScreen debe existir en /root")
+	assert(ls.layer == 100, "LoadingScreen debe renderizarse por encima del HUD y PixelOverlay")
+	ls.begin_loading(root.get_node("GameState").ACT3_ROOM_SCENE)
+	assert(ls.visible and ls.act_title_label.text.contains("ACTO 3"), "LoadingScreen debe mostrar título del acto")
+	ls.update_load_progress(0.55)
+	ls._process(0.4)
+	assert(ls.progress_bar.value > 0.0 and not ls.eta_label.text.is_empty(), "LoadingScreen debe actualizar barra y ETA")
+	ls.set_finalizing()
+	await ls.finish_loading(0.0)
+	assert(not ls.visible, "LoadingScreen debe ocultarse al finalizar")
+	print("[OK] LoadingScreen animado y ETA verificados")
+
+
 func _test_scenes_instantiate() -> void:
 	var scene_paths: Array[String] = [
 		"res://scenes/ui/hud.tscn",
 		"res://scenes/ui/options_menu.tscn",
 		"res://scenes/ui/pixel_overlay.tscn",
+		"res://scenes/ui/loading_screen.tscn",
 		"res://scenes/ui/nametag_3d.tscn",
 		"res://scenes/player/player.tscn",
 		"res://scenes/main_menu.tscn",
@@ -279,10 +303,22 @@ func _test_act1_flow() -> void:
 	streets._collect_pizzas()
 	assert(gs.pizzas_carried == 3, "Deben recogerse 3 pizzas")
 	assert(not streets.player.strafe_enabled, "Strafe se desactiva para equilibrar pizzas con A/D")
+	streets.player.global_position.z = -32.0
+	var diff_early: float = streets.get_balance_difficulty()
+	streets.player.global_position.z = -56.0
+	var diff_late: float = streets.get_balance_difficulty()
+	assert(diff_late > diff_early * 8.0, "La dificultad del equilibrio debe escalar drásticamente hacia el final")
+	streets._balance = 0.0
+	streets._balance_vel = 0.0
+	streets._physics_process(0.016)
+	assert(not streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 3, "Si el jugador mantiene el centro no debe caerse la pizza por posición Z")
 	streets._collect_medkit()
 	assert(gs.body.bandages == 3, "Botiquín en calles debe sumar insumos")
-	streets._drop_top_pizza()
-	assert(gs.pizzas_carried == 2, "Al caer una pizza deben quedar 2")
+	assert(streets.DROP_BALANCE_LIMIT <= 0.50 and streets.DROP_BALANCE_LIMIT > streets.SAFE_BALANCE_LIMIT, "El margen fuera del rectángulo verde debe ser estrecho")
+	assert(streets.hud._balance_danger_left != null and streets.hud._balance_danger_right != null, "La barra de equilibrio debe mostrar zonas rojas de caída junto al rectángulo verde")
+	streets._balance = streets.DROP_BALANCE_LIMIT + 0.01
+	streets._physics_process(0.016)
+	assert(streets._pizza_dropped and gs.pizzas_carried == 2, "Al salirse apenas del rectángulo verde hasta el umbral debe caer la pizza")
 	assert(streets.fallen_pizza.visible, "La pizza caída debe aparecer en la calle")
 	assert(streets.player.strafe_enabled, "Strafe debe reactivarse tras caer la pizza")
 	streets._on_bus_return_entered(streets.player)
@@ -299,27 +335,79 @@ func _test_act1_flow() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.ENDINGS_SAVE_PATH))
 
+	# Verificar logro oculto al cruzar la salida con las 3 pizzas intactas.
+	var gs_ach: Node = root.get_node("GameState")
+	var had_ach_backup: bool = FileAccess.file_exists(gs_ach.ENDINGS_SAVE_PATH)
+	var prev_ach_cfg := ConfigFile.new()
+	if had_ach_backup:
+		prev_ach_cfg.load(gs_ach.ENDINGS_SAVE_PATH)
+	var prev_pizza_ach: bool = gs_ach.is_achievement_unlocked("pizza_god")
+	var streets_god: Node3D = (load("res://scenes/acts/act1_streets.tscn") as PackedScene).instantiate()
+	root.add_child(streets_god)
+	await process_frame
+	streets_god._collect_pizzas()
+	streets_god._on_exit_entered(streets_god.player)
+	assert(gs_ach.is_achievement_unlocked("pizza_god"), "Llegar al final con 3 pizzas debe desbloquear el logro oculto pizza_god")
+	assert(streets_god.hud._achievement_panel.visible, "Debe mostrarse el banner del logro oculto al llegar con 3 pizzas")
+	streets_god.queue_free()
+	await process_frame
+	gs_ach._unlocked_achievements["pizza_god"] = prev_pizza_ach
+	if had_ach_backup:
+		prev_ach_cfg.save(gs_ach.ENDINGS_SAVE_PATH)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs_ach.ENDINGS_SAVE_PATH))
+
 	var house: Node3D = (load("res://scenes/acts/act2_house.tscn") as PackedScene).instantiate()
 	root.add_child(house)
 	await process_frame
 	assert(house.player.static_mode, "En Acto 2 Player debe iniciar en modo estático")
 	assert(house.get_node("AngelaVisual/Nametag3D").display_name == "Angela", "Debe mostrar nametag de Angela")
 	assert(house.get_node("AioriaVisual/Nametag3D").display_name == "Aioria Mujer", "Debe mostrar nametag de Aioria Mujer")
-	assert(house.get_node_or_null("EsselVisual") == null and house.get_node_or_null("JustinVisual") != null, "Angela se convierte en ESSEL (sin nodo Essel duplicado) junto a Justin")
-	assert(not house.angela_dark_aura.visible and not house.justin_blood_face.visible, "Auras de Angela/Essel y sangre de Justin inician ocultas")
+	assert(house.get_node("JustinVisual/Nametag3D").display_name == "Justin", "Debe mostrar nametag de Justin")
 	house._take_first_dose()
 	assert(not house.lsd_tab_1.visible and house.hud.dose_popup.visible, "Debe mostrarse sprite de LSD al tomar 1ra dosis")
 	house._start_psychosis_phone()
-	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible and house.angela_dark_aura.visible and house.angela_nametag.display_name == "ANGELA → ESSEL", "La psicosis debe transformar a Angela en ESSEL con auras oscuras y abrir el teléfono corrupto")
-	await house.get_tree().create_timer(1.2).timeout
-	assert(house.justin_blood_face.visible, "Tras escalar la paranoia debe aparecer la visión de sangre en el rostro de Justin")
+	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible, "La psicosis debe abrir el teléfono corrupto")
+	assert(house.angela_nametag.display_name == "Angela?", "Tras 2da dosis el nombre debe cambiar a Angela?")
+	assert(house.aioria_blood_overlay.visible, "Tras 2da dosis debe activarse la alucinación de sangre en Aioria Mujer")
+	assert(house.justin_visual.get_node_or_null("BodyRig/BloodFaceOverlay") == null, "Justin debe verse normal sin sangre en la cara")
 	house._throw_phone_at_wall()
 	assert(not house.hud.phone_panel.visible and house.phone_3d.visible, "Al lanzar teléfono debe ocultarse UI y volar Phone3D")
 	house._start_npc_fight()
 	assert(house.hud.hands_layer.visible, "En la pelea deben verse los puños")
-	for p: int in 5:
+	assert(not house.player.static_mode, "En la pelea Patrick debe poder moverse y apuntar con físicas")
+	assert(house.angela_visual is CharacterBody3D and house.aioria_visual is CharacterBody3D, "Angela y Aioria deben usar CharacterBody3D con colisiones")
+	var dist_before: float = house.angela_visual.global_position.distance_to(house.player.global_position)
+	for _step: int in 8:
+		house._step_npcs_physics(0.1)
+	var dist_after: float = house.angela_visual.global_position.distance_to(house.player.global_position)
+	assert(dist_after < dist_before, "Las chicas deben acercarse físicamente hacia Patrick")
+	# Prueba: tumbar a Aioria Mujer cancela su llamada pero Justin logra llamar a la policía.
+	house.angela_visual.global_position = Vector3(-3.2, 0.0, -3.2)
+	for _a: int in 3:
+		house.aioria_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
+		await physics_frame
 		house._punch_npc()
-	assert(not house.hud.hands_layer.visible, "Tras el último golpe se pone todo negro y oculta las manos")
+	assert(house._aioria_call_cancelled and not house._aioria_calling, "Al tumbar a Aioria Mujer debe cancelarse su llamada")
+	house._update_police_calls(2.0)
+	assert(house._police_called_by_justin and house._police_called, "Justin debe lograr completar la llamada a la policía")
+	# Prueba: golpes a Angela aceleran transformación Angela? -> ESSELYN, generan sangre y caída final con 'Oh no...'.
+	house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
+	await physics_frame
+	house._punch_npc()
+	assert(house._angela_hits == 1 and house._blood_bursts_spawned >= 1, "El golpe debe generar partículas de sangre y contar impacto")
+	assert(house.angela_visual.velocity.length() > 1.0, "El golpe debe aplicar impulso físico de retroceso")
+	for _p: int in 4:
+		house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
+		house._punch_npc()
+	assert(house._phase == house.Act2Phase.KNOCKDOWN_REALIZATION, "El último golpe debe activar la caída y reacción")
+	assert(house.angela_nametag.display_name == "ESSELYN", "Al completar la transformación el nombre debe ser ESSELYN")
+	assert(bool(house._fallen_npc.get("knocked_down", false)), "La chica debe quedar caída y no levantarse")
+	assert(house.hud.subtitle_label.text.contains("Oh no"), "Patrick debe decir 'Oh no...' tras el último golpe")
+	assert(not house.hud.hands_layer.visible, "Tras el último golpe deben ocultarse los puños")
+	for _fall: int in 15:
+		house._step_npcs_physics(0.05)
+	assert(bool(house._fallen_npc.get("knocked_down", false)) and float(house._fallen_npc.get("fall_angle", 0.0)) <= -1.4, "La chica caída debe quedarse tendida en el suelo sin levantarse")
 	house.queue_free()
 	await process_frame
 
@@ -339,11 +427,55 @@ func _test_act1_flow() -> void:
 	var room3: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
 	root.add_child(room3)
 	await process_frame
-	assert(room3.semi_demon.visible and room3.door_node.visible, "Al despertar debe haber semi-demonio y puerta")
+	assert(room3._stage == room3.RoomStage.INTRO_MONOLOGUE and room3.player.static_mode, "Acto 3 debe iniciar en monólogo interno tranquilo antes de la persecución")
+	assert(room3.semi_demon.visible and room3.door_node.visible, "Al despertar debe haber ESSELYN y puerta")
+	assert(room3.semi_demon is CharacterBody3D, "ESSELYN en Acto 3 debe tener colisión CharacterBody3D")
+	assert(room3.demon_nametag.display_name == "ESSELYN", "El nametag del Acto 3 debe mostrar ESSELYN")
 	assert(room3.semi_demon.get_node_or_null("ZombieModel") != null, "Acto 3 SemiDemon debe usar ZombieModel")
 	assert(room3.room_props.get_node_or_null("CuartoOscuroProps") != null, "Acto 3 RoomProps debe usar CuartoOscuroProps")
 	var zombie_ap := room3.semi_demon.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	assert(zombie_ap != null and zombie_ap.is_playing(), "ZombieModel debe reproducir su animación al iniciar Acto 3")
+	# Avanza el monólogo completo y valida que recién ahí empieza la pelea y el salto.
+	for _m: int in room3.INTRO_MONOLOGUE_LINES.size():
+		room3._advance_intro_monologue()
+	assert(room3._stage == room3.RoomStage.SEMI_DEMON_ESCAPE and not room3.player.static_mode and room3.player.jump_enabled, "Tras terminar el monólogo debe empezar la pelea con movimiento y salto")
+	# Prueba: ni Player ni ESSELYN spawnean atascados y ambos se mueven libremente en el cuarto.
+	await physics_frame
+	await physics_frame
+	var p_start: Vector3 = room3.player.global_position
+	room3.player.velocity = Vector3(0.0, 0.0, -4.0)
+	room3.player.move_and_slide()
+	assert(room3.player.global_position.distance_to(p_start) > 0.02, "Patrick no debe spawnear bloqueado en Acto 3")
+	room3.player.global_position = p_start
+	room3._chase_delay_left = 0.0
+	room3._parry_cooldown = 99.0
+	var d_start: float = room3.semi_demon.global_position.distance_to(room3.player.global_position)
+	for _chase: int in 30:
+		await physics_frame
+	var d_after: float = room3.semi_demon.global_position.distance_to(room3.player.global_position)
+	assert(d_after < d_start - 0.5, "ESSELYN debe poder acercarse libremente hacia Patrick sin quedar atascada")
+	# Prueba: animación de ahorcamiento inescapable (S/Espacio no sacan, fallar repite sin soltar, acertar ambos brazos libera).
+	room3._start_choke_qte()
+	assert(room3._stage == room3.RoomStage.CHOKE_QTE and room3._choke_arms_rig.visible and room3.hud.is_ring_qte_active(), "El agarre debe mostrar los brazos ahorcando y el Ring-Timing QTE")
+	assert(room3.player.static_mode and not room3.player.jump_enabled, "Durante el ahorcamiento no se debe poder caminar ni saltar")
+	assert(room3.hud._keycode_to_qte_key(KEY_S) == "" and room3.hud._keycode_to_qte_key(KEY_SPACE) == "", "S y Espacio no deben cancelar ni resolver el QTE")
+	assert(room3.hud._ring_qte_canvas.anchor_left < 0.4, "El QTE del brazo izquierdo debe aparecer sobre el brazo izquierdo")
+	# Fallar una vez NO debe soltar a Patrick, sino apretarlo y reintentar el mismo brazo.
+	room3.hud._ring_qte_elapsed = 0.05
+	assert(not room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Pulsar fuera de zona verde debe fallar")
+	assert(room3._stage == room3.RoomStage.CHOKE_QTE and room3._choke_hp == 2, "Fallar el QTE no debe liberar a Patrick, debe seguir atrapado")
+	await room3.get_tree().create_timer(0.55).timeout
+	assert(room3.hud.is_ring_qte_active() and room3._choke_step == 1, "Tras fallar debe reintentar el QTE en el mismo brazo izquierdo")
+	# Ahora acierta brazo izquierdo -> pasa al brazo derecho.
+	room3.hud._ring_qte_elapsed = room3.hud._ring_qte_duration * 0.70
+	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 1 (brazo izquierdo) debe aceptarse en zona verde")
+	assert(room3._left_arm_freed and not room3._right_arm_freed, "Debe liberarse el brazo izquierdo mientras el derecho sigue sujetando")
+	await room3.get_tree().create_timer(0.40).timeout
+	assert(room3.hud.is_ring_qte_active() and room3._choke_step == 2 and room3.hud._ring_qte_canvas.anchor_left > 0.6, "Paso 2 debe aparecer sobre el brazo derecho")
+	room3.hud._ring_qte_elapsed = room3.hud._ring_qte_duration * 0.70
+	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 2 (brazo derecho) debe liberar a Patrick")
+	await room3.get_tree().create_timer(0.32).timeout
+	assert(room3._stage == room3.RoomStage.SEMI_DEMON_ESCAPE and not room3._choke_arms_rig.visible and room3._door_unlocked, "Soltarse de ambos brazos debe liberar a Patrick y desbloquear la puerta")
 	room3._enter_empty_room()
 	await room3.get_tree().create_timer(0.35).timeout
 	assert(not room3.semi_demon.visible and not room3.door_node.visible and not room3.room_props.visible, "El otro cuarto debe quedar vacío con solo 4 paredes")

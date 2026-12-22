@@ -6,6 +6,7 @@ signal menu_requested
 signal phone_message_read(index: int, message: Dictionary)
 signal all_phone_messages_read
 signal phone_reply_selected(reply_text: String)
+signal ring_qte_resolved(success: bool, perfect: bool)
 
 const GLITCH_PHRASES: PackedStringArray = [
 	"TODO ES IA",
@@ -69,6 +70,7 @@ const HANDS_TEXTURES: Dictionary = {
 @onready var center_meter: PanelContainer = $CenterMeter
 @onready var meter_title_label: Label = $CenterMeter/Margin/VBox/MeterTitleLabel
 @onready var balance_track: ColorRect = $CenterMeter/Margin/VBox/BalanceTrack
+@onready var balance_safe_zone: ColorRect = $CenterMeter/Margin/VBox/BalanceTrack/SafeZone
 @onready var balance_needle: ColorRect = $CenterMeter/Margin/VBox/BalanceTrack/BalanceNeedle
 @onready var qte_player_bar: ProgressBar = $CenterMeter/Margin/VBox/QtePlayerBar
 @onready var qte_police_box: VBoxContainer = $CenterMeter/Margin/VBox/QtePoliceBox
@@ -118,6 +120,29 @@ var _hands_bob_t: float = 0.0
 var _hands_walk_amount: float = 0.0
 var _hands_tilt_rad: float = 0.0
 var _hands_tremble: float = 0.0
+var _meter_base_offset_left: float = -210.0
+var _meter_base_offset_right: float = 210.0
+var _meter_base_offset_top: float = 104.0
+var _balance_safe_limit: float = 0.35
+var _balance_drop_limit: float = 0.48
+var _balance_danger_left: ColorRect
+var _balance_danger_right: ColorRect
+var _balance_limit_line_l: ColorRect
+var _balance_limit_line_r: ColorRect
+var _achievement_panel: PanelContainer
+var _achievement_title: Label
+var _achievement_desc: Label
+var _achievement_tween: Tween
+var _ring_qte_root: Control
+var _ring_qte_canvas: Control
+var _ring_qte_prompt_label: Label
+var _ring_qte_key_label: Label
+var _ring_qte_result_label: Label
+var _ring_qte_active: bool = false
+var _ring_qte_target_key: String = "E"
+var _ring_qte_elapsed: float = 0.0
+var _ring_qte_duration: float = 1.25
+var _ring_qte_result_timer: float = 0.0
 var _normal_subtitle_style: StyleBoxFlat
 var _demon_subtitle_style: StyleBoxFlat
 var _normal_phone_style: StyleBoxFlat
@@ -129,6 +154,12 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	_cache_styles()
+	_meter_base_offset_left = center_meter.offset_left
+	_meter_base_offset_right = center_meter.offset_right
+	_meter_base_offset_top = center_meter.offset_top
+	_build_balance_danger_zones()
+	_build_achievement_banner()
+	_build_ring_qte_ui()
 
 	menu_button.focus_mode = Control.FOCUS_NONE
 	options_button.focus_mode = Control.FOCUS_NONE
@@ -193,6 +224,19 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _ring_qte_active and not get_tree().paused:
+		if event is InputEventKey:
+			var ke := event as InputEventKey
+			if ke.pressed and not ke.echo:
+				var pressed: String = _keycode_to_qte_key(ke.physical_keycode)
+				if not pressed.is_empty():
+					get_viewport().set_input_as_handled()
+					submit_ring_qte_input(pressed)
+					return
+				# Durante un QTE de agarre bloquea teclas de movimiento/salto (W/S/Espacio) para no escapar.
+				if ke.physical_keycode in [KEY_W, KEY_S, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SHIFT]:
+					get_viewport().set_input_as_handled()
+					return
 	if GameState.body == null or not GameState.body.simulation_active or get_tree().paused:
 		return
 	if event.is_action_pressed("cycle_target"):
@@ -225,7 +269,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	reticle.visible = (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not phone_panel.visible and not options_menu.visible)
+	_update_ring_qte(delta)
+	reticle.visible = (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not phone_panel.visible and not options_menu.visible and not _ring_qte_active)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
@@ -398,22 +443,386 @@ func set_screen_cracks(alpha: float) -> void:
 		crack_overlay.queue_redraw()
 
 
-func show_balance_meter(title: String = "EQUILIBRIO DE PIZZAS (A / D)") -> void:
+func show_balance_meter(title: String = "EQUILIBRIO DE PIZZAS (A / D)", safe_limit: float = 0.35, drop_limit: float = 0.48) -> void:
+	_balance_safe_limit = clampf(safe_limit, 0.12, 0.85)
+	_balance_drop_limit = clampf(drop_limit, _balance_safe_limit + 0.04, 0.98)
 	meter_title_label.text = title
+	meter_title_label.add_theme_color_override("font_color", Color.WHITE)
 	balance_track.visible = true
 	qte_player_bar.visible = false
 	qte_police_box.visible = false
 	center_meter.visible = true
-	update_balance_meter(0.0)
+	_refresh_balance_zones()
+	update_balance_meter(0.0, 0.0)
 
 
-func update_balance_meter(normalized_value: float) -> void:
+func update_balance_meter(normalized_value: float, danger_level: float = 0.0) -> void:
 	# normalized_value en [-1.0, 1.0]: mueve la aguja dentro de BalanceTrack.
+	_refresh_balance_zones()
 	var clamped: float = clampf(normalized_value, -1.0, 1.0)
-	var track_w: float = maxf(balance_track.size.x, 320.0)
+	var track_w: float = maxf(balance_track.size.x, balance_track.custom_minimum_size.x)
 	var needle_w: float = balance_needle.size.x
 	var center_x: float = (track_w - needle_w) * 0.5
 	balance_needle.position.x = center_x + clamped * (track_w * 0.45)
+
+	var abs_v: float = absf(clamped)
+	var warn_red_at: float = lerpf(_balance_safe_limit, _balance_drop_limit, 0.55)
+	if abs_v >= warn_red_at:
+		balance_needle.color = Color("#ff3545")
+	elif abs_v >= _balance_safe_limit:
+		balance_needle.color = Color("#ffd147")
+	else:
+		balance_needle.color = Color("#00ff47")
+
+	var shake_mag: float = clampf(danger_level, 0.0, 1.0) * 6.5 + (5.5 if abs_v >= _balance_safe_limit else 0.0)
+	if shake_mag > 0.35:
+		var jx: float = _rng.randf_range(-shake_mag, shake_mag)
+		var jy: float = _rng.randf_range(-shake_mag * 0.5, shake_mag * 0.5)
+		center_meter.offset_left = _meter_base_offset_left + jx
+		center_meter.offset_right = _meter_base_offset_right + jx
+		center_meter.offset_top = _meter_base_offset_top + jy
+	else:
+		center_meter.offset_left = _meter_base_offset_left
+		center_meter.offset_right = _meter_base_offset_right
+		center_meter.offset_top = _meter_base_offset_top
+
+
+func _build_balance_danger_zones() -> void:
+	if balance_track == null:
+		return
+	var red_fill := Color(0.82, 0.06, 0.12, 0.52)
+	var red_line := Color(1.0, 0.22, 0.3, 0.96)
+
+	_balance_danger_left = ColorRect.new()
+	_balance_danger_left.name = "DangerZoneLeft"
+	_balance_danger_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_danger_left.color = red_fill
+	_balance_danger_left.anchor_left = 0.0
+	_balance_danger_left.anchor_right = 0.5
+	_balance_danger_left.anchor_top = 0.0
+	_balance_danger_left.anchor_bottom = 1.0
+	balance_track.add_child(_balance_danger_left)
+
+	_balance_danger_right = ColorRect.new()
+	_balance_danger_right.name = "DangerZoneRight"
+	_balance_danger_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_danger_right.color = red_fill
+	_balance_danger_right.anchor_left = 0.5
+	_balance_danger_right.anchor_right = 1.0
+	_balance_danger_right.anchor_top = 0.0
+	_balance_danger_right.anchor_bottom = 1.0
+	balance_track.add_child(_balance_danger_right)
+
+	_balance_limit_line_l = ColorRect.new()
+	_balance_limit_line_l.name = "DropLineLeft"
+	_balance_limit_line_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_limit_line_l.color = red_line
+	_balance_limit_line_l.anchor_left = 0.5
+	_balance_limit_line_l.anchor_right = 0.5
+	_balance_limit_line_l.anchor_top = 0.0
+	_balance_limit_line_l.anchor_bottom = 1.0
+	balance_track.add_child(_balance_limit_line_l)
+
+	_balance_limit_line_r = ColorRect.new()
+	_balance_limit_line_r.name = "DropLineRight"
+	_balance_limit_line_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balance_limit_line_r.color = red_line
+	_balance_limit_line_r.anchor_left = 0.5
+	_balance_limit_line_r.anchor_right = 0.5
+	_balance_limit_line_r.anchor_top = 0.0
+	_balance_limit_line_r.anchor_bottom = 1.0
+	balance_track.add_child(_balance_limit_line_r)
+
+	balance_track.move_child(balance_needle, balance_track.get_child_count() - 1)
+	_refresh_balance_zones()
+
+
+func _refresh_balance_zones() -> void:
+	if balance_track == null or balance_safe_zone == null:
+		return
+	var track_w: float = maxf(balance_track.size.x, balance_track.custom_minimum_size.x)
+	var half_travel: float = track_w * 0.45
+	var safe_px: float = _balance_safe_limit * half_travel
+	var drop_px: float = _balance_drop_limit * half_travel
+
+	balance_safe_zone.offset_left = -safe_px
+	balance_safe_zone.offset_right = safe_px
+
+	if _balance_danger_left != null:
+		_balance_danger_left.offset_left = 0.0
+		_balance_danger_left.offset_right = -drop_px
+	if _balance_danger_right != null:
+		_balance_danger_right.offset_left = drop_px
+		_balance_danger_right.offset_right = 0.0
+	if _balance_limit_line_l != null:
+		_balance_limit_line_l.offset_left = -drop_px - 2.0
+		_balance_limit_line_l.offset_right = -drop_px
+	if _balance_limit_line_r != null:
+		_balance_limit_line_r.offset_left = drop_px
+		_balance_limit_line_r.offset_right = drop_px + 2.0
+
+
+func set_balance_meter_title(title: String, color: Color = Color.WHITE) -> void:
+	meter_title_label.text = title
+	meter_title_label.add_theme_color_override("font_color", color)
+
+
+func show_achievement_unlocked(title: String, desc: String) -> void:
+	if _achievement_panel == null:
+		return
+	_achievement_title.text = "★ LOGRO OCULTO: %s ★" % title
+	_achievement_desc.text = desc
+	_achievement_panel.visible = true
+	_achievement_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_achievement_panel.offset_top = -12.0
+	_achievement_panel.offset_bottom = 78.0
+	if _achievement_tween != null and _achievement_tween.is_valid():
+		_achievement_tween.kill()
+	_achievement_tween = create_tween()
+	_achievement_tween.set_parallel(true)
+	_achievement_tween.tween_property(_achievement_panel, "modulate:a", 1.0, 0.25)
+	_achievement_tween.tween_property(_achievement_panel, "offset_top", 22.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_achievement_tween.tween_property(_achievement_panel, "offset_bottom", 112.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_achievement_tween.chain().tween_interval(3.0)
+	_achievement_tween.chain().tween_property(_achievement_panel, "modulate:a", 0.0, 0.45)
+	_achievement_tween.chain().tween_callback(func() -> void:
+		if is_instance_valid(_achievement_panel):
+			_achievement_panel.visible = false
+	)
+
+
+func _build_achievement_banner() -> void:
+	_achievement_panel = PanelContainer.new()
+	_achievement_panel.name = "AchievementBanner"
+	_achievement_panel.visible = false
+	_achievement_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_achievement_panel.anchor_left = 0.5
+	_achievement_panel.anchor_right = 0.5
+	_achievement_panel.offset_left = -260.0
+	_achievement_panel.offset_right = 260.0
+	_achievement_panel.offset_top = 22.0
+	_achievement_panel.offset_bottom = 112.0
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.04, 0.02, 0.96)
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color("#ffd84d")
+	style.content_margin_left = 18.0
+	style.content_margin_top = 12.0
+	style.content_margin_right = 18.0
+	style.content_margin_bottom = 12.0
+	_achievement_panel.add_theme_stylebox_override("panel", style)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 4)
+	_achievement_panel.add_child(vbox)
+
+	_achievement_title = Label.new()
+	_achievement_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_achievement_title.add_theme_color_override("font_color", Color("#ffd84d"))
+	_achievement_title.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(_achievement_title)
+
+	_achievement_desc = Label.new()
+	_achievement_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_achievement_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_achievement_desc.add_theme_color_override("font_color", Color(0.92, 0.96, 0.9, 0.95))
+	_achievement_desc.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(_achievement_desc)
+
+	add_child(_achievement_panel)
+
+
+func start_ring_qte(key_label: String, prompt_text: String, duration: float = 1.25, screen_anchor: Vector2 = Vector2(0.5, 0.5)) -> void:
+	if _ring_qte_root == null:
+		return
+	_ring_qte_active = true
+	_ring_qte_target_key = key_label.to_upper()
+	_ring_qte_elapsed = 0.0
+	_ring_qte_duration = maxf(duration, 0.45)
+	_ring_qte_result_timer = 0.0
+	_set_ring_qte_anchor(screen_anchor)
+	_ring_qte_prompt_label.text = prompt_text
+	_ring_qte_key_label.text = _ring_qte_target_key
+	_ring_qte_key_label.add_theme_color_override("font_color", Color.WHITE)
+	_ring_qte_result_label.visible = false
+	_ring_qte_root.visible = true
+	_ring_qte_canvas.queue_redraw()
+
+
+func _set_ring_qte_anchor(anchor_pos: Vector2) -> void:
+	var ax: float = clampf(anchor_pos.x, 0.16, 0.84)
+	var ay: float = clampf(anchor_pos.y, 0.24, 0.78)
+	for ctrl: Control in [_ring_qte_canvas, _ring_qte_key_label, _ring_qte_result_label]:
+		if ctrl != null:
+			ctrl.anchor_left = ax
+			ctrl.anchor_right = ax
+			ctrl.anchor_top = ay
+			ctrl.anchor_bottom = ay
+	if _ring_qte_prompt_label != null:
+		_ring_qte_prompt_label.anchor_left = 0.5
+		_ring_qte_prompt_label.anchor_right = 0.5
+		_ring_qte_prompt_label.anchor_top = 0.18
+		_ring_qte_prompt_label.anchor_bottom = 0.18
+		_ring_qte_prompt_label.offset_top = -18.0
+		_ring_qte_prompt_label.offset_bottom = 20.0
+
+
+func cancel_ring_qte() -> void:
+	_ring_qte_active = false
+	_ring_qte_result_timer = 0.0
+	if _ring_qte_root != null:
+		_ring_qte_root.visible = false
+
+
+func is_ring_qte_active() -> bool:
+	return _ring_qte_active
+
+
+func submit_ring_qte_input(pressed_key: String) -> bool:
+	if not _ring_qte_active:
+		return false
+	var ratio: float = clampf(_ring_qte_elapsed / maxf(_ring_qte_duration, 0.01), 0.0, 1.0)
+	var key_match: bool = pressed_key.to_upper() == _ring_qte_target_key
+	var in_window: bool = ratio >= 0.50 and ratio <= 0.90
+	var is_perfect: bool = ratio >= 0.62 and ratio <= 0.80
+	var ok: bool = key_match and in_window
+	_finish_ring_qte(ok, is_perfect and ok)
+	return ok
+
+
+func _finish_ring_qte(success: bool, perfect: bool) -> void:
+	_ring_qte_active = false
+	_ring_qte_result_timer = 0.48
+	_ring_qte_result_label.visible = true
+	if success:
+		_ring_qte_result_label.text = "¡PERFECTO!" if perfect else "¡LIBERADO!"
+		_ring_qte_result_label.add_theme_color_override("font_color", Color("#00ff47") if perfect else Color("#ffd147"))
+		_ring_qte_key_label.add_theme_color_override("font_color", Color("#00ff47"))
+	else:
+		_ring_qte_result_label.text = "¡FALLASTE!"
+		_ring_qte_result_label.add_theme_color_override("font_color", Color("#ff3545"))
+		_ring_qte_key_label.add_theme_color_override("font_color", Color("#ff3545"))
+	_ring_qte_canvas.queue_redraw()
+	ring_qte_resolved.emit(success, perfect)
+
+
+func _update_ring_qte(delta: float) -> void:
+	if _ring_qte_root == null or not _ring_qte_root.visible:
+		return
+	if _ring_qte_active:
+		_ring_qte_elapsed += delta
+		_ring_qte_canvas.queue_redraw()
+		if _ring_qte_elapsed >= _ring_qte_duration:
+			_finish_ring_qte(false, false)
+	elif _ring_qte_result_timer > 0.0:
+		_ring_qte_result_timer -= delta
+		if _ring_qte_result_timer <= 0.0:
+			_ring_qte_root.visible = false
+
+
+func _keycode_to_qte_key(keycode: Key) -> String:
+	match keycode:
+		KEY_E:
+			return "E"
+		KEY_Q:
+			return "Q"
+		KEY_A:
+			return "A"
+		KEY_D:
+			return "D"
+	return ""
+
+
+func _build_ring_qte_ui() -> void:
+	_ring_qte_root = Control.new()
+	_ring_qte_root.name = "RingQteOverlay"
+	_ring_qte_root.visible = false
+	_ring_qte_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring_qte_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_ring_qte_root)
+
+	_ring_qte_prompt_label = Label.new()
+	_ring_qte_prompt_label.anchor_left = 0.5
+	_ring_qte_prompt_label.anchor_right = 0.5
+	_ring_qte_prompt_label.anchor_top = 0.5
+	_ring_qte_prompt_label.anchor_bottom = 0.5
+	_ring_qte_prompt_label.offset_left = -280.0
+	_ring_qte_prompt_label.offset_right = 280.0
+	_ring_qte_prompt_label.offset_top = -178.0
+	_ring_qte_prompt_label.offset_bottom = -142.0
+	_ring_qte_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_qte_prompt_label.add_theme_color_override("font_color", Color("#ffd84d"))
+	_ring_qte_prompt_label.add_theme_font_size_override("font_size", 18)
+	_ring_qte_root.add_child(_ring_qte_prompt_label)
+
+	_ring_qte_canvas = Control.new()
+	_ring_qte_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring_qte_canvas.anchor_left = 0.5
+	_ring_qte_canvas.anchor_right = 0.5
+	_ring_qte_canvas.anchor_top = 0.5
+	_ring_qte_canvas.anchor_bottom = 0.5
+	_ring_qte_canvas.offset_left = -150.0
+	_ring_qte_canvas.offset_right = 150.0
+	_ring_qte_canvas.offset_top = -150.0
+	_ring_qte_canvas.offset_bottom = 150.0
+	_ring_qte_canvas.draw.connect(_draw_ring_qte)
+	_ring_qte_root.add_child(_ring_qte_canvas)
+
+	_ring_qte_key_label = Label.new()
+	_ring_qte_key_label.anchor_left = 0.5
+	_ring_qte_key_label.anchor_right = 0.5
+	_ring_qte_key_label.anchor_top = 0.5
+	_ring_qte_key_label.anchor_bottom = 0.5
+	_ring_qte_key_label.offset_left = -64.0
+	_ring_qte_key_label.offset_right = 64.0
+	_ring_qte_key_label.offset_top = -26.0
+	_ring_qte_key_label.offset_bottom = 26.0
+	_ring_qte_key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_qte_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_ring_qte_key_label.add_theme_font_size_override("font_size", 32)
+	_ring_qte_root.add_child(_ring_qte_key_label)
+
+	_ring_qte_result_label = Label.new()
+	_ring_qte_result_label.visible = false
+	_ring_qte_result_label.anchor_left = 0.5
+	_ring_qte_result_label.anchor_right = 0.5
+	_ring_qte_result_label.anchor_top = 0.5
+	_ring_qte_result_label.anchor_bottom = 0.5
+	_ring_qte_result_label.offset_left = -180.0
+	_ring_qte_result_label.offset_right = 180.0
+	_ring_qte_result_label.offset_top = 86.0
+	_ring_qte_result_label.offset_bottom = 122.0
+	_ring_qte_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_qte_result_label.add_theme_font_size_override("font_size", 22)
+	_ring_qte_root.add_child(_ring_qte_result_label)
+
+
+func _draw_ring_qte() -> void:
+	if _ring_qte_canvas == null:
+		return
+	var center: Vector2 = _ring_qte_canvas.size * 0.5
+	var ratio: float = clampf(_ring_qte_elapsed / maxf(_ring_qte_duration, 0.01), 0.0, 1.0)
+	var in_sweet: bool = ratio >= 0.50 and ratio <= 0.90
+
+	# Fondo circular oscuro detrás de la tecla.
+	_ring_qte_canvas.draw_circle(center, 44.0, Color(0.02, 0.03, 0.02, 0.88))
+
+	# Zona objetivo (anillo verde entre radio 46 y 62).
+	var zone_col: Color = Color(0.0, 1.0, 0.35, 0.38 if in_sweet else 0.18)
+	_ring_qte_canvas.draw_arc(center, 54.0, 0.0, TAU, 48, zone_col, 14.0, true)
+	_ring_qte_canvas.draw_arc(center, 46.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
+	_ring_qte_canvas.draw_arc(center, 62.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
+
+	# Anillo exterior que se contrae hacia la zona verde.
+	if _ring_qte_active:
+		var outer_r: float = lerpf(132.0, 26.0, ratio)
+		var ring_col: Color = Color("#00ff47") if in_sweet else (Color("#ff4d5a") if ratio > 0.90 else Color("#ffd84d"))
+		_ring_qte_canvas.draw_arc(center, outer_r, 0.0, TAU, 56, ring_col, 5.0, true)
 
 
 func show_qte_meter(title: String = "FORCEJEO PARA LIBERARTE", show_police: bool = true) -> void:

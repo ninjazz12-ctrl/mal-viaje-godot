@@ -96,6 +96,7 @@ func _ready() -> void:
 		GameState.body.simulation_active = false
 
 	player.set_static_mode(false)
+	player.jump_enabled = false
 	player.head_bob_enabled = true
 	player.move_speed = 8.2
 	player.set_mouse_captured(true)
