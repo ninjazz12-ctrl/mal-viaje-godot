@@ -305,12 +305,12 @@ func _test_act1_flow() -> void:
 	assert(house.player.static_mode, "En Acto 2 Player debe iniciar en modo estático")
 	assert(house.get_node("AngelaVisual/Nametag3D").display_name == "Angela", "Debe mostrar nametag de Angela")
 	assert(house.get_node("AioriaVisual/Nametag3D").display_name == "Aioria Mujer", "Debe mostrar nametag de Aioria Mujer")
-	assert(house.get_node_or_null("EsselVisual") != null and house.get_node_or_null("JustinVisual") != null, "Acto 2 debe incluir a Essel y Justin")
-	assert(not house.essel_dark_aura.visible and not house.justin_blood_face.visible, "Auras y sangre de Justin inician ocultas")
+	assert(house.get_node_or_null("EsselVisual") == null and house.get_node_or_null("JustinVisual") != null, "Angela se convierte en ESSEL (sin nodo Essel duplicado) junto a Justin")
+	assert(not house.angela_dark_aura.visible and not house.justin_blood_face.visible, "Auras de Angela/Essel y sangre de Justin inician ocultas")
 	house._take_first_dose()
 	assert(not house.lsd_tab_1.visible and house.hud.dose_popup.visible, "Debe mostrarse sprite de LSD al tomar 1ra dosis")
 	house._start_psychosis_phone()
-	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible and house.essel_dark_aura.visible, "La psicosis debe activar auras oscuras en Essel y el teléfono corrupto")
+	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible and house.angela_dark_aura.visible and house.angela_nametag.display_name == "ANGELA → ESSEL", "La psicosis debe transformar a Angela en ESSEL con auras oscuras y abrir el teléfono corrupto")
 	await house.get_tree().create_timer(1.2).timeout
 	assert(house.justin_blood_face.visible, "Tras escalar la paranoia debe aparecer la visión de sangre en el rostro de Justin")
 	house._throw_phone_at_wall()
@@ -448,18 +448,29 @@ func _test_act1_flow() -> void:
 	assert(doom._weapon_models_3d.size() == 5 and not doom.weapon_sprite.visible, "Acto 7 debe montar los 5 modelos 3D de armas en primera persona")
 	assert(doom.get_node_or_null("StreetGeometry/EnviroGranViaNorth") != null and doom.get_node_or_null("StreetGeometry/EnviroGranViaSouth") != null, "Acto 7 debe repetir el entorno de la calle")
 	var first_demon: Node3D = doom._demons[0]["node"]
+	doom.player.global_position = first_demon.global_position + Vector3(0.0, 0.1, 5.2)
 	doom.player.look_at(Vector3(first_demon.global_position.x, doom.player.global_position.y, first_demon.global_position.z), Vector3.UP)
-	doom.player.camera.rotation.x = -0.04
+	doom.player.camera.rotation.x = -0.10
 	doom._switch_weapon(4)
 	var ammo_melee: int = doom._ammo
 	doom._fire_weapon()
 	assert(doom._ammo == ammo_melee, "La maza 3D cuerpo a cuerpo no debe consumir balas")
-	doom._switch_weapon(1)
+	doom._switch_weapon(0)
 	doom._fire_timer = 0.0
 	var hp_before: float = float(doom._demons[0]["hp"])
 	var ammo_before: int = doom._ammo
 	doom._fire_weapon()
-	assert(doom._ammo == ammo_before - 1 and float(doom._demons[0]["hp"]) < hp_before, "Disparar al frente debe gastar cartucho e impactar al demonio")
+	assert(doom._ammo == ammo_before - 1 and float(doom._demons[0]["hp"]) < hp_before, "Disparar al frente debe gastar bala e impactar al demonio")
+	doom._switch_weapon(1)
+	doom._fire_timer = 0.0
+	doom.player.global_position = first_demon.global_position + Vector3(0.0, 0.1, 1.8)
+	doom.player.look_at(Vector3(first_demon.global_position.x, doom.player.global_position.y, first_demon.global_position.z), Vector3.UP)
+	doom.player.camera.rotation.x = -0.02
+	doom._fire_weapon()
+	await physics_frame
+	await physics_frame
+	assert(doom._kills >= 1 and doom._gore.active_ragdolls.size() >= 1, "Un tiro letal cercano debe generar un ragdoll físico con sangre en el suelo")
+	assert(doom._gore._pools.size() >= 1 and doom._gore._shells.size() >= 1, "Debe expulsar casquillos y generar charcos de sangre")
 	doom._on_belongings_entered(doom.player)
 	doom._collect_belongings()
 	assert(doom.victory_layer.visible and gs.is_ending_unlocked(3), "Recoger pertenencias en la casa de Aioria Mujer debe completar Acto 7")

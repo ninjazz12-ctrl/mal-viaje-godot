@@ -259,7 +259,7 @@ mesh = SubResource("BoxMesh_tv_screen")
 surface_material_override/0 = SubResource("StandardMaterial3D_tv_screen")
 
 [node name="AngelaVisual" type="Node3D" parent="."]
-transform = Transform3D(0.969, 0, 0.247, 0, 1, 0, -0.247, 0, 0.969, -1.1, 0, -2.5)
+transform = Transform3D(0.924, 0, 0.383, 0, 1, 0, -0.383, 0, 0.924, -1.35, 0, -2.05)
 
 [node name="Head" type="CSGBox3D" parent="AngelaVisual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
@@ -313,12 +313,59 @@ cone = true
 sides = 6
 material = SubResource("StandardMaterial3D_angela_skirt")
 
+[node name="DarkAura" type="Node3D" parent="AngelaVisual"]
+visible = false
+
+[node name="AuraRingLow" type="CSGTorus3D" parent="AngelaVisual/DarkAura"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+inner_radius = 0.45
+outer_radius = 0.68
+sides = 10
+ring_sides = 5
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="AuraRingMid" type="CSGTorus3D" parent="AngelaVisual/DarkAura"]
+transform = Transform3D(0.95, 0.31, 0, -0.31, 0.95, 0, 0, 0, 1, 0, 1.1, 0)
+inner_radius = 0.48
+outer_radius = 0.72
+sides = 10
+ring_sides = 5
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="AuraPillarL" type="CSGBox3D" parent="AngelaVisual/DarkAura"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, 0.95, -0.1)
+size = Vector3(0.24, 1.85, 0.34)
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="AuraPillarR" type="CSGBox3D" parent="AngelaVisual/DarkAura"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, 0.95, -0.1)
+size = Vector3(0.24, 1.85, 0.34)
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="DistortedFace" type="Node3D" parent="AngelaVisual"]
+visible = false
+
+[node name="TwistEyeL" type="CSGBox3D" parent="AngelaVisual/DistortedFace"]
+transform = Transform3D(0.92, -0.39, 0, 0.39, 0.92, 0, 0, 0, 1, -0.12, 1.22, 0.255)
+size = Vector3(0.14, 0.2, 0.04)
+material = SubResource("StandardMaterial3D_distortion")
+
+[node name="TwistEyeR" type="CSGBox3D" parent="AngelaVisual/DistortedFace"]
+transform = Transform3D(0.92, 0.39, 0, -0.39, 0.92, 0, 0, 0, 1, 0.12, 1.20, 0.255)
+size = Vector3(0.14, 0.2, 0.04)
+material = SubResource("StandardMaterial3D_distortion")
+
+[node name="GapingMouth" type="CSGBox3D" parent="AngelaVisual/DistortedFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.01, 0.255)
+size = Vector3(0.24, 0.16, 0.04)
+material = SubResource("StandardMaterial3D_distortion")
+
 [node name="Nametag3D" parent="AngelaVisual" instance=ExtResource("4_nametag")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
 display_name = "Angela"
 
 [node name="AioriaVisual" type="Node3D" parent="."]
-transform = Transform3D(0.939, 0, -0.343, 0, 1, 0, 0.343, 0, 0.939, 1.2, 0, -2.7)
+transform = Transform3D(0.96, 0, -0.28, 0, 1, 0, 0.28, 0, 0.96, 0.55, 0, -2.65)
 
 [node name="Head" type="CSGBox3D" parent="AioriaVisual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
@@ -359,88 +406,6 @@ material = SubResource("StandardMaterial3D_aioria_outfit")
 [node name="Nametag3D" parent="AioriaVisual" instance=ExtResource("4_nametag")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.82, 0)
 display_name = "Aioria Mujer"
-
-[node name="EsselVisual" type="Node3D" parent="."]
-transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -2.2, 0, -1.25)
-
-[node name="Head" type="CSGBox3D" parent="EsselVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, 0)
-size = Vector3(0.52, 0.48, 0.48)
-material = SubResource("StandardMaterial3D_skin")
-
-[node name="EyeL" type="CSGBox3D" parent="EsselVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.26, 0.24)
-size = Vector3(0.1, 0.1, 0.03)
-material = SubResource("StandardMaterial3D_essel_hair")
-
-[node name="EyeR" type="CSGBox3D" parent="EsselVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.26, 0.24)
-size = Vector3(0.1, 0.1, 0.03)
-material = SubResource("StandardMaterial3D_essel_hair")
-
-[node name="HairTop" type="CSGBox3D" parent="EsselVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.02)
-size = Vector3(0.56, 0.16, 0.52)
-material = SubResource("StandardMaterial3D_essel_hair")
-
-[node name="Torso" type="CSGCylinder3D" parent="EsselVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0)
-radius = 0.32
-height = 0.68
-cone = true
-sides = 5
-material = SubResource("StandardMaterial3D_essel_coat")
-
-[node name="DarkAura" type="Node3D" parent="EsselVisual"]
-visible = false
-
-[node name="AuraRingLow" type="CSGTorus3D" parent="EsselVisual/DarkAura"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
-inner_radius = 0.45
-outer_radius = 0.68
-sides = 10
-ring_sides = 5
-material = SubResource("StandardMaterial3D_dark_aura")
-
-[node name="AuraRingMid" type="CSGTorus3D" parent="EsselVisual/DarkAura"]
-transform = Transform3D(0.95, 0.31, 0, -0.31, 0.95, 0, 0, 0, 1, 0, 1.1, 0)
-inner_radius = 0.48
-outer_radius = 0.72
-sides = 10
-ring_sides = 5
-material = SubResource("StandardMaterial3D_dark_aura")
-
-[node name="AuraPillarL" type="CSGBox3D" parent="EsselVisual/DarkAura"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, 0.95, -0.1)
-size = Vector3(0.24, 1.85, 0.34)
-material = SubResource("StandardMaterial3D_dark_aura")
-
-[node name="AuraPillarR" type="CSGBox3D" parent="EsselVisual/DarkAura"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, 0.95, -0.1)
-size = Vector3(0.24, 1.85, 0.34)
-material = SubResource("StandardMaterial3D_dark_aura")
-
-[node name="DistortedFace" type="Node3D" parent="EsselVisual"]
-visible = false
-
-[node name="TwistEyeL" type="CSGBox3D" parent="EsselVisual/DistortedFace"]
-transform = Transform3D(0.92, -0.39, 0, 0.39, 0.92, 0, 0, 0, 1, -0.12, 1.28, 0.255)
-size = Vector3(0.14, 0.2, 0.04)
-material = SubResource("StandardMaterial3D_distortion")
-
-[node name="TwistEyeR" type="CSGBox3D" parent="EsselVisual/DistortedFace"]
-transform = Transform3D(0.92, 0.39, 0, -0.39, 0.92, 0, 0, 0, 1, 0.12, 1.26, 0.255)
-size = Vector3(0.14, 0.2, 0.04)
-material = SubResource("StandardMaterial3D_distortion")
-
-[node name="GapingMouth" type="CSGBox3D" parent="EsselVisual/DistortedFace"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.07, 0.255)
-size = Vector3(0.24, 0.16, 0.04)
-material = SubResource("StandardMaterial3D_distortion")
-
-[node name="Nametag3D" parent="EsselVisual" instance=ExtResource("4_nametag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
-display_name = "Essel"
 
 [node name="JustinVisual" type="Node3D" parent="."]
 transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, 2.15, 0, -1.1)

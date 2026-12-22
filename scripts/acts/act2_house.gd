@@ -49,11 +49,11 @@ const CORRUPTED_MESSAGES: Array[Dictionary] = [
 @onready var lsd_tab_1: MeshInstance3D = $RoomGeometry/TableProps/LsdTab1
 @onready var lsd_tab_2: MeshInstance3D = $RoomGeometry/TableProps/LsdTab2
 @onready var angela_visual: Node3D = $AngelaVisual
+@onready var angela_dark_aura: Node3D = $AngelaVisual/DarkAura
+@onready var angela_distorted_face: Node3D = $AngelaVisual/DistortedFace
+@onready var angela_halo: Node3D = $AngelaVisual/Halo
+@onready var angela_nametag: Node3D = $AngelaVisual/Nametag3D
 @onready var aioria_visual: Node3D = $AioriaVisual
-@onready var essel_visual: Node3D = $EsselVisual
-@onready var essel_dark_aura: Node3D = $EsselVisual/DarkAura
-@onready var essel_distorted_face: Node3D = $EsselVisual/DistortedFace
-@onready var essel_nametag: Node3D = $EsselVisual/Nametag3D
 @onready var justin_visual: Node3D = $JustinVisual
 @onready var justin_blood_face: Node3D = $JustinVisual/BloodFace
 
@@ -87,10 +87,10 @@ func _ready() -> void:
 		sm.start_horror_drone(0.12)
 
 	hud.set_objective(
-		"ACTO 2: Casa de Aioria Mujer — Con Angela, Aioria Mujer, Essel y Justin.",
+		"ACTO 2: Casa de Aioria Mujer — Con Angela, Aioria Mujer y Justin.",
 		"Ratón: Mirar la sala | [E] / Clic: Interactuar"
 	)
-	hud.set_subtitle("Essel", "\"Tranquilo Patrick, te ayudamos con el bolso. Aquí con Aioria Mujer y Angela te cuidamos.\"", false, "#8ef9b0")
+	hud.set_subtitle("Angela", "\"Tranquilo Patrick, te ayudamos con el bolso. Aquí con Aioria Mujer y Justin te cuidamos.\"")
 	hud.show_action_prompt("[E] TOMAR 1RA DOSIS DE LSD")
 
 	await hud.fade_from_black(0.4)
@@ -110,10 +110,11 @@ func _process(delta: float) -> void:
 		_trip = minf(0.88, _trip + delta * 0.32)
 		GameState.trip_intensity = _trip
 		player.set_camera_fov(68.0 + sin(_elapsed * 4.0) * 10.0 * _trip)
-		if essel_dark_aura.visible:
-			essel_dark_aura.rotation.y += delta * 2.4
+		if angela_dark_aura.visible:
+			angela_dark_aura.rotation.y += delta * 2.4
 			var pulse: float = 1.0 + sin(_elapsed * 7.5) * 0.12
-			essel_dark_aura.scale = Vector3(pulse, 1.0 + absf(cos(_elapsed * 5.0)) * 0.15, pulse)
+			angela_dark_aura.scale = Vector3(pulse, 1.0 + absf(cos(_elapsed * 5.0)) * 0.15, pulse)
+			angela_halo.rotation.z = sin(_elapsed * 9.0) * 0.32
 		if justin_blood_face.visible:
 			justin_blood_face.position.y = -absf(sin(_elapsed * 3.2)) * 0.04
 
@@ -206,10 +207,10 @@ func _start_psychosis_phone() -> void:
 	hud.hide_action_prompt()
 	lsd_tab_2.visible = false
 	hud.show_lsd_dose_popup(2)
-	essel_dark_aura.visible = true
-	essel_distorted_face.visible = true
-	essel_nametag.name_color = Color(1.0, 0.25, 0.32, 1.0)
-	essel_nametag.display_name = "ESSEL (?)"
+	angela_dark_aura.visible = true
+	angela_distorted_face.visible = true
+	angela_nametag.name_color = Color(1.0, 0.25, 0.32, 1.0)
+	angela_nametag.display_name = "ANGELA → ESSEL"
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -222,15 +223,15 @@ func _start_psychosis_phone() -> void:
 		"¡PSICOSIS! Te apartaste a una esquina en llamada con tu novia — Lanza el teléfono.",
 		"[E] / Espacio / Clic: ¡Tirar teléfono contra la pared!"
 	)
-	hud.set_subtitle("Patrick", "\"¿Por qué veo auras oscuras alrededor de Essel?! ¡Justin, quédate conmigo... no, aléjense!\"", true)
+	hud.set_subtitle("Patrick", "\"¿Por qué veo auras oscuras alrededor de Angela?! ¡Se transformó en ESSEL! ¡Justin, quédate conmigo!\"", true)
 
 	hud.show_phone(CORRUPTED_MESSAGES, "22:48", "LLAMADA", true)
 	hud.set_phone_corrupted(true)
-	hud.spawn_glitch_text("AURAS OSCURAS", Color("#ff4d5a"))
+	hud.spawn_glitch_text("ANGELA = ESSEL", Color("#ff4d5a"))
 	hud.spawn_glitch_text("TODO ES IA", Color("#00ff47"))
 	hud.show_action_prompt("[E] ¡TIRAR TELÉFONO CONTRA LA PARED!", true)
 
-	# Retroceder a la esquina hablando con su novia y desatar la alucinación en el rostro de Justin y Essel.
+	# Retroceder a la esquina hablando con su novia y desatar la alucinación en el rostro de Justin y Angela/Essel.
 	var corner_tw: Tween = create_tween()
 	corner_tw.set_ease(Tween.EASE_OUT)
 	corner_tw.tween_property(player, "position", Vector3(-2.55, 0.1, 2.15), 0.85)
@@ -243,7 +244,7 @@ func _trigger_blood_face_escalation() -> void:
 		return
 	justin_blood_face.visible = true
 	hud.spawn_glitch_text("ROSTRO CON SANGRE", Color("#ff4d5a"))
-	hud.set_subtitle("Essel", "\"¿Pero qué pasa, Patrick? ¿Por qué me miras así?\"  [Ves sangre chorreando por la cara de Justin]", true, "#ff4d5a")
+	hud.set_subtitle("ANGELA / ESSEL", "\"¿Pero qué pasa, Patrick? ¿Por qué me miras así?\"  [Su cara se deforma en demonio y ves sangre en Justin]", true, "#ff4d5a")
 
 
 func _throw_phone_at_wall() -> void:
@@ -308,7 +309,7 @@ func _punch_npc() -> void:
 	if sm != null:
 		sm.play_hurt()
 
-	var targets: Array[Node3D] = [angela_visual, essel_visual, aioria_visual, justin_visual, essel_visual]
+	var targets: Array[Node3D] = [angela_visual, aioria_visual, justin_visual, angela_visual, aioria_visual]
 	var target: Node3D = targets[(_fight_hits - 1) % targets.size()]
 	var base_pos: Vector3 = target.position
 	var knock_tw: Tween = create_tween()

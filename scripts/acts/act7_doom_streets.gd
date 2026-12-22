@@ -15,13 +15,14 @@ const GLOCK_SCENE: PackedScene = preload("res://assets/3d/weapons/glock.glb")
 const SAWED_OFF_SCENE: PackedScene = preload("res://assets/3d/weapons/shotgun_sawed_off.glb")
 const PUMP_SHOTGUN_SCENE: PackedScene = preload("res://assets/3d/weapons/shotgun_pump.glb")
 const M16_SCENE: PackedScene = preload("res://assets/3d/weapons/m16.glb")
+const GORE_SYSTEM_SCRIPT: GDScript = preload("res://scripts/vfx/gore_ragdoll_system.gd")
 
 const WEAPON_SPECS: Array[Dictionary] = [
-	{"id": "glock", "label": "GLOCK [1]", "scene": GLOCK_SCENE, "cd": 0.22, "dmg": 48.0, "cost": 1, "range": 42.0, "melee": false, "offset": Vector3(0.22, -0.17, -0.36), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
-	{"id": "shotgun_sawed_off", "label": "RECORTADA [2]", "scene": SAWED_OFF_SCENE, "cd": 0.40, "dmg": 75.0, "cost": 1, "range": 38.0, "melee": false, "offset": Vector3(0.21, -0.18, -0.39), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
-	{"id": "shotgun_pump", "label": "ESCOPETA [3]", "scene": PUMP_SHOTGUN_SCENE, "cd": 0.52, "dmg": 98.0, "cost": 1, "range": 40.0, "melee": false, "offset": Vector3(0.21, -0.19, -0.44), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
-	{"id": "m16", "label": "M16 [4]", "scene": M16_SCENE, "cd": 0.15, "dmg": 42.0, "cost": 1, "range": 48.0, "melee": false, "offset": Vector3(0.22, -0.19, -0.44), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
-	{"id": "mace", "label": "MAZA [5]", "scene": MACE_SCENE, "cd": 0.45, "dmg": 115.0, "cost": 0, "range": 3.8, "melee": true, "offset": Vector3(0.32, -0.36, -0.52), "rot_deg": Vector3(-22.0, 8.0, 12.0), "scale": Vector3(0.0085, 0.0085, 0.0085)}
+	{"id": "glock", "label": "GLOCK [1]", "scene": GLOCK_SCENE, "cd": 0.20, "dmg": 46.0, "pellets": 1, "spread": 0.012, "force": 4.8, "cam_kick": 0.032, "sound": "pistol", "cost": 1, "range": 42.0, "melee": false, "offset": Vector3(0.22, -0.17, -0.36), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "shotgun_sawed_off", "label": "RECORTADA [2]", "scene": SAWED_OFF_SCENE, "cd": 0.44, "dmg": 14.5, "pellets": 8, "spread": 0.068, "force": 10.5, "cam_kick": 0.072, "sound": "shotgun", "cost": 1, "range": 38.0, "melee": false, "offset": Vector3(0.21, -0.18, -0.39), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "shotgun_pump", "label": "ESCOPETA [3]", "scene": PUMP_SHOTGUN_SCENE, "cd": 0.56, "dmg": 15.0, "pellets": 10, "spread": 0.044, "force": 12.2, "cam_kick": 0.068, "sound": "shotgun", "cost": 1, "range": 40.0, "melee": false, "offset": Vector3(0.21, -0.19, -0.44), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "m16", "label": "M16 [4]", "scene": M16_SCENE, "cd": 0.13, "dmg": 44.0, "pellets": 1, "spread": 0.018, "force": 5.8, "cam_kick": 0.028, "sound": "rifle", "cost": 1, "range": 48.0, "melee": false, "offset": Vector3(0.22, -0.19, -0.44), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "mace", "label": "MAZA [5]", "scene": MACE_SCENE, "cd": 0.46, "dmg": 125.0, "pellets": 1, "spread": 0.04, "force": 13.5, "cam_kick": 0.048, "sound": "mace", "cost": 0, "range": 3.8, "melee": true, "offset": Vector3(0.32, -0.36, -0.52), "rot_deg": Vector3(-22.0, 8.0, 12.0), "scale": Vector3(0.0085, 0.0085, 0.0085)}
 ]
 
 # Lista modular de encuentros: cambia o añade tus modelos 3D futuros aquí.
@@ -80,6 +81,9 @@ var _weapon_idx: int = 1
 var _weapon_rig_3d: Node3D
 var _weapon_models_3d: Array[Node3D] = []
 var _muzzle_light_3d: OmniLight3D
+var _gore: Node3D
+var _fov_punch: float = 0.0
+var _hitstop_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -115,6 +119,9 @@ func _ready() -> void:
 
 	_weapon_base_pos = weapon_root.position
 	weapon_sprite.visible = false
+	_gore = GORE_SYSTEM_SCRIPT.new() as Node3D
+	_gore.name = "GoreRagdollSystem"
+	add_child(_gore)
 	_setup_3d_weapons()
 	_spawn_demons()
 	_refresh_doom_hud()
@@ -230,6 +237,7 @@ func _spawn_demons() -> void:
 			"node": root_node,
 			"model": model,
 			"kind": kind,
+			"scale": sc,
 			"hp": float(spec.get("hp", 70.0)),
 			"max_hp": float(spec.get("hp", 70.0)),
 			"speed": float(spec.get("speed", 3.4)),
@@ -262,6 +270,16 @@ func _process(delta: float) -> void:
 			if _muzzle_light_3d != null:
 				_muzzle_light_3d.light_energy = 0.0
 	_recoil_kick = lerpf(_recoil_kick, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+	_fov_punch = lerpf(_fov_punch, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+	player.set_camera_fov(72.0 + _fov_punch)
+
+	if _hitstop_timer > 0.0:
+		_hitstop_timer -= delta
+		_update_weapon_sway()
+		return
+
+	if _stage == DoomStage.FIGHTING and _weapon_idx == 3 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_fire_weapon()
 
 	for area: Node in $Pickups.get_children():
 		if area.visible:
@@ -318,11 +336,13 @@ func _update_demons(delta: float) -> void:
 		if not bool(d["alive"]):
 			continue
 		var node: Node3D = d["node"]
+		var m_node: Node3D = d["model"]
 		if float(d["hit_flash"]) > 0.0:
 			d["hit_flash"] = float(d["hit_flash"]) - delta
 			node.rotation.z = sin(_elapsed * 32.0) * 0.14
 		else:
 			node.rotation.z = lerpf(node.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+			m_node.rotation.x = lerpf(m_node.rotation.x, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 
 		var d_pos: Vector3 = node.global_position
 		var dist: float = d_pos.distance_to(Vector3(p_pos.x, d_pos.y, p_pos.z))
@@ -404,81 +424,160 @@ func _fire_weapon() -> void:
 	var is_melee: bool = bool(spec["melee"])
 	var max_range: float = float(spec["range"])
 	var base_dmg: float = float(spec["dmg"])
+	var pellets: int = int(spec["pellets"])
+	var spread: float = float(spec["spread"])
+	var force: float = float(spec["force"])
+	var sound_kind: String = str(spec["sound"])
 	if _stage != DoomStage.FIGHTING or _fire_timer > 0.0 or (ammo_cost > 0 and _ammo < ammo_cost):
 		return
 	_fire_timer = float(spec["cd"])
 	_ammo -= ammo_cost
 	_flash_timer = 0.075
 	_recoil_kick = 1.0
+	_fov_punch = 4.5 if sound_kind == "shotgun" else 2.2
 	if not is_melee:
 		muzzle_flash.visible = true
 		if _muzzle_light_3d != null:
-			_muzzle_light_3d.light_energy = 4.2
+			_muzzle_light_3d.light_energy = 5.2
+		if _gore != null:
+			_gore.spawn_shell_casing(player.camera, sound_kind == "shotgun")
+			_play_delayed_clink()
 	_refresh_doom_hud()
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
-		if is_melee:
-			sm.play_step()
-		else:
-			sm.play_shoot()
+		sm.play_weapon_shot(sound_kind)
 
-	# Retroceso breve de cámara estilo DOOM
-	player.camera.rotation.x = clampf(player.camera.rotation.x + (0.015 if is_melee else 0.032), deg_to_rad(-80.0), deg_to_rad(80.0))
+	# Sacudida cruda y asimétrica de cámara al disparar.
+	player.camera.rotation.x = clampf(player.camera.rotation.x + float(spec["cam_kick"]), deg_to_rad(-80.0), deg_to_rad(80.0))
+	player.rotation.y += _rng.randf_range(-0.014, 0.014) * (1.6 if sound_kind == "shotgun" else 0.7)
 
-	# Hitscan estilo DOOM sobre cápsula cilíndrica (no falla a quemarropa ni por altura de mira)
 	var cam_origin: Vector3 = player.camera.global_position
-	var cam_fwd: Vector3 = -player.camera.global_transform.basis.z.normalized()
-	var best_idx: int = -1
-	var best_dist: float = max_range
+	var cam_basis: Basis = player.camera.global_transform.basis
+	var cam_fwd: Vector3 = -cam_basis.z.normalized()
+	var world_space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if is_inside_tree() else null
 
+	# Acumular perdigones e impactos por zona anatómica (head / torso / legs).
+	var hits_by_demon: Dictionary = {}
+	for p_i: int in pellets:
+		var rx: float = _rng.randf_range(-spread, spread)
+		var ry: float = _rng.randf_range(-spread, spread)
+		var pellet_dir: Vector3 = (cam_fwd + cam_basis.x * rx + cam_basis.y * ry).normalized()
+		var hit_info: Dictionary = _trace_pellet_against_demons(cam_origin, pellet_dir, max_range, is_melee)
+		if hit_info.is_empty():
+			if not is_melee and world_space != null and _gore != null:
+				var q := PhysicsRayQueryParameters3D.create(cam_origin, cam_origin + pellet_dir * max_range, 1)
+				var res: Dictionary = world_space.intersect_ray(q)
+				if not res.is_empty():
+					_gore.spawn_bullet_hole(res["position"], res["normal"])
+			continue
+
+		var idx: int = int(hit_info["idx"])
+		if not hits_by_demon.has(idx):
+			hits_by_demon[idx] = {
+				"dmg": 0.0,
+				"dist": float(hit_info["dist"]),
+				"zone": str(hit_info["zone"]),
+				"pos": hit_info["pos"] as Vector3,
+				"dir": pellet_dir
+			}
+		var rec: Dictionary = hits_by_demon[idx]
+		var zone_mult: float = 2.5 if str(hit_info["zone"]) == "head" else (0.85 if str(hit_info["zone"]) == "legs" else 1.0)
+		var falloff: float = clampf(1.0 - (float(hit_info["dist"]) / (max_range * 1.4)), 0.45, 1.0)
+		rec["dmg"] = float(rec["dmg"]) + base_dmg * zone_mult * falloff
+		if str(hit_info["zone"]) == "head":
+			rec["zone"] = "head"
+			rec["pos"] = hit_info["pos"]
+
+	for idx_key: Variant in hits_by_demon.keys():
+		var rec: Dictionary = hits_by_demon[idx_key]
+		_apply_visceral_hit(int(idx_key), rec["dir"], float(rec["dist"]), float(rec["dmg"]), str(rec["zone"]), rec["pos"], force, sound_kind)
+
+
+func _play_delayed_clink() -> void:
+	await get_tree().create_timer(0.32).timeout
+	if not is_inside_tree():
+		return
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_shell_clink()
+
+
+func _trace_pellet_against_demons(origin: Vector3, dir: Vector3, max_range: float, is_melee: bool) -> Dictionary:
+	var best: Dictionary = {}
+	var best_dist: float = max_range
 	for i: int in _demons.size():
 		var d: Dictionary = _demons[i]
 		if not bool(d["alive"]):
 			continue
-		var center: Vector3 = (d["node"] as Node3D).global_position + Vector3(0.0, 1.05, 0.0)
-		var to_d: Vector3 = center - cam_origin
-		var along: float = to_d.dot(cam_fwd)
-		if along < 0.25 or along > max_range:
-			continue
-		var closest_pt: Vector3 = cam_origin + cam_fwd * along
-		var radial_offset: Vector3 = center - closest_pt
-		var lat_dist: float = Vector2(radial_offset.x, radial_offset.z).length()
-		var vert_ok: bool = absf(radial_offset.y) <= 1.45
-		var hit_radius: float = (1.15 if is_melee else 0.9) + along * 0.045
-		if vert_ok and lat_dist <= hit_radius and along < best_dist:
-			best_dist = along
-			best_idx = i
+		var d_pos: Vector3 = (d["node"] as Node3D).global_position
+		var sc: float = float(d.get("scale", 1.0))
+		var zones: Array[Dictionary] = [
+			{"name": "head", "pos": d_pos + Vector3(0.0, 1.65 * sc, 0.0), "r": (0.55 if is_melee else 0.44) * sc},
+			{"name": "torso", "pos": d_pos + Vector3(0.0, 1.08 * sc, 0.0), "r": (0.78 if is_melee else 0.62) * sc},
+			{"name": "legs", "pos": d_pos + Vector3(0.0, 0.48 * sc, 0.0), "r": (0.68 if is_melee else 0.52) * sc}
+		]
+		for z: Dictionary in zones:
+			var z_pos: Vector3 = z["pos"]
+			var to_z: Vector3 = z_pos - origin
+			var along: float = to_z.dot(dir)
+			if along < 0.2 or along > best_dist:
+				continue
+			var closest: Vector3 = origin + dir * along
+			var rad: float = float(z["r"]) + (0.028 * along if not is_melee else 0.15)
+			if closest.distance_to(z_pos) <= rad:
+				best_dist = along
+				best = {"idx": i, "dist": along, "zone": str(z["name"]), "pos": closest}
+				break
+	return best
 
-	if best_idx >= 0:
-		_hit_demon(best_idx, cam_fwd, best_dist, base_dmg, max_range)
 
-
-func _hit_demon(idx: int, shot_dir: Vector3, dist: float, base_dmg: float = 75.0, max_range: float = SHOT_RANGE) -> void:
+func _apply_visceral_hit(idx: int, shot_dir: Vector3, dist: float, dmg: float, zone: String, hit_pos: Vector3, force: float, sound_kind: String) -> void:
 	var d: Dictionary = _demons[idx]
-	var falloff: float = clampf(1.0 - (dist / (max_range * 1.35)), 0.45, 1.0)
-	var dmg: float = base_dmg * falloff
 	d["hp"] = float(d["hp"]) - dmg
 	d["aggro"] = true
-	d["hit_flash"] = 0.22
+	d["hit_flash"] = 0.24
+	if zone == "legs":
+		d["speed"] = maxf(1.05, float(d["speed"]) * 0.62)
 
 	var d_node := d["node"] as Node3D
-	var push := Vector3(shot_dir.x, 0.0, shot_dir.z)
-	if push.length_squared() > 0.001:
-		d_node.global_position += push.normalized() * 0.95
+	var is_lethal: bool = float(d["hp"]) <= 0.0
+	if _gore != null:
+		_gore.spawn_blood_burst(hit_pos, shot_dir, 10 if zone == "head" else 7, force * 0.72, 0.5)
+		_gore.spawn_blood_pool(d_node.global_position, _rng.randf_range(0.35, 0.72), false)
+		if sound_kind == "shotgun" or sound_kind == "mace":
+			_gore.spawn_viscera_gibs(hit_pos, shot_dir, 3, force * 0.55)
+
+	if dist < 3.1:
+		hud.flash_damage()
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
+		sm.play_gore_impact(is_lethal)
 		sm.play_hurt()
 
-	if float(d["hp"]) <= 0.0:
+	if not is_lethal:
+		var push := Vector3(shot_dir.x, 0.0, shot_dir.z)
+		if push.length_squared() > 0.001:
+			d_node.global_position += push.normalized() * clampf(force * 0.09, 0.35, 1.35)
+		(d["model"] as Node3D).rotation.x = deg_to_rad(14.0 if zone == "head" else 8.0)
+	else:
 		d["alive"] = false
 		_kills += 1
-		var tw := create_tween()
-		tw.tween_property(d_node, "rotation:x", deg_to_rad(-86.0), 0.28)
-		tw.parallel().tween_property(d_node, "scale", Vector3(1.0, 0.15, 1.0), 0.35)
-		tw.tween_callback(func() -> void: d_node.visible = false)
-		hud.spawn_glitch_text("DEMONIO ABATIDO", Color("#ff4d5a"))
+		var tag := d_node.get_node_or_null("Nametag3D") as Node3D
+		if tag != null:
+			tag.visible = false
+		var decap: bool = (zone == "head") or (force >= 10.0 and dist < 6.8 and _rng.randf() < 0.6)
+		var sever_arm: bool = not decap and force >= 10.0 and dist < 5.8 and _rng.randf() < 0.45
+		if force >= 10.0 or decap:
+			_hitstop_timer = 0.032
+		if _gore != null:
+			_gore.kill_with_ragdoll(d_node, d["model"], zone, shot_dir, force, decap, sever_arm)
+		else:
+			var tw := create_tween()
+			tw.tween_property(d_node, "rotation:x", deg_to_rad(-86.0), 0.28)
+		var label_gore: String = "CRÁNEO REVENTADO" if decap else ("BRAZO ARRANCADO" if sever_arm else "CARNE AL ASFALTO")
+		hud.spawn_glitch_text(label_gore, Color("#ff4d5a"))
 
 	_refresh_doom_hud()
 

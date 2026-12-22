@@ -45,11 +45,11 @@ const DEFAULT_BOSS_HP: float = 100.0
 const ENDINGS_META: Dictionary = {
 	1: {
 		"name": "1. PRESO (No eran demonios)",
-		"desc": "Derrotaste a Essel... pero cuando el viaje se cortó en seco, solo quedaron Angela y Aioria Mujer heridos en el suelo. Las sirenas inundaron la calle. Ahora Patrick mira las rejas en silencio."
+		"desc": "Derrotaste a ESSEL... pero cuando el viaje se cortó en seco, descubriste que ESSEL era Angela convertida en monstruo por tu mente. Ahora Patrick mira las rejas en silencio."
 	},
 	2: {
 		"name": "2. EL HOSPITAL (Canónico)",
-		"desc": "Angela logró llamar a la policía a tiempo. Patrick despertó bajo la luz fría del hospital con el teléfono estrellado, toda su familia enterada y su novia terminando la relación."
+		"desc": "Aioria Mujer logró llamar a la policía mientras intentabas defenderte de Angela (ESSEL). Patrick despertó bajo la luz fría del hospital con el teléfono estrellado."
 	},
 	3: {
 		"name": "3. TODO ES IA (Secreto)",

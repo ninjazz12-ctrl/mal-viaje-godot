@@ -247,7 +247,7 @@ func _update_stairs_descent(delta: float) -> void:
 			sm.play_step()
 
 	if _descent_step_mark == 4 and not _transitioning:
-		hud.set_subtitle("ESSEL", "\"¿VISTE QUE ESSEL ERA EL DEMIURGO? BAJAS POR LAS ESCALERAS DEL ABISMO...\"", true)
+		hud.set_subtitle("ESSEL", "\"¿VISTE QUE ANGELA ERA ESSEL, EL DEMIURGO? BAJAS POR LAS ESCALERAS DEL ABISMO...\"", true)
 		hud.spawn_glitch_text("PURGATORIO", Color("#ff4d5a"))
 	elif _descent_step_mark == 8 and not _transitioning:
 		hud.set_subtitle("Patrick", "\"¡Al fin... mierda! ¡GAME OVER!\"", true)

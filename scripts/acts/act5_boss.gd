@@ -84,7 +84,7 @@ func _ready() -> void:
 		"ACTO 5 (JEFE FINAL): Acércate y golpea a ESSEL; cúbrete tras los pilares.",
 		"WASD: Esquivar | Clic Izq / [E]: Golpear | Esc: Liberar ratón"
 	)
-	hud.set_subtitle("ESSEL", "\"YA NO QUEDAN PASILLOS... AQUÍ TERMINA TU MENTE.\"", true)
+	hud.set_subtitle("ESSEL", "\"YA NO QUEDAN PASILLOS... AQUÍ TERMINA TU MENTE, PATRICK.\"", true)
 	await hud.fade_from_black(0.6)
 
 
@@ -389,16 +389,18 @@ func _start_qte_grab() -> void:
 	if sm != null:
 		sm.play_demon_burst(DEMON_VOICE_STREAM, 2.0)
 
-	hud.spawn_glitch_text("3, 3, 3, 3", Color("#ff4d5a"))
-	hud.set_subtitle("Angela", "\"¡Patrick, por favor detente! ¡Voy a llamar a la policía!\"", true)
+	hud.spawn_glitch_text("ESSEL = ANGELA", Color("#ff4d5a"))
+	hud.set_subtitle("Aioria Mujer", "\"¡Patrick, basta! ¡Angela no es un demonio! ¡Voy a llamar a la policía!\"", true)
 	hud.show_qte_meter("¡FORCEJEA PARA SOLTARTE! [E] / [ESPACIO] / [CLIC]", true)
 	hud.update_qte_meter(_qte_player_pct, _qte_police_pct)
+	hud.qte_police_label.text = "AIORIA LLAMANDO A LA POLICÍA: %d%%" % int(_qte_police_pct)
 
 
 func _update_qte(delta: float) -> void:
 	_qte_player_pct = maxf(0.0, _qte_player_pct - 14.0 * delta)
 	_qte_police_pct = minf(100.0, _qte_police_pct + 11.5 * delta)
 	hud.update_qte_meter(_qte_player_pct, _qte_police_pct)
+	hud.qte_police_label.text = "AIORIA LLAMANDO A LA POLICÍA: %d%%" % int(_qte_police_pct)
 	if _qte_police_pct >= 100.0:
 		_resolve_qte(false)
 
@@ -417,8 +419,8 @@ func _resolve_qte(won: bool) -> void:
 		hud.spawn_glitch_text("¡LIBERADO!", Color("#00ff47"))
 		hud.set_subtitle("Patrick", "\"¡SUÉLTAME! ¡NO VAS A QUEDARTE CON MI CABEZA!\"", true)
 	else:
-		_damage_player("Angela", "\"¡Ya marqué al 911! ¡Patrick, reacciona!\"")
-		hud.set_subtitle("Patrick", "\"¿Policía...? ¡No, solo son voces de la IA!\"", true)
+		_damage_player("Aioria Mujer", "\"¡Ya marqué al 911! ¡No es un demonio, es Angela!\"")
+		hud.set_subtitle("Patrick", "\"¿Angela...? ¡No, me mientes! ¡Solo es otro truco de Essel!\"", true)
 
 
 func _damage_player(speaker: String, line: String, is_heavy: bool = false) -> void:
@@ -479,7 +481,9 @@ func _trigger_victory() -> void:
 	boss_light.light_color = Color(0.25, 0.45, 1.0)
 	boss_node.rotation.x = deg_to_rad(-70.0)
 	boss_node.position.y = -0.35
-	hud.set_subtitle("Angela", "\"¡Ya llegaron las patrullas y la ambulancia! ¡No te duermas, Patrick!\"", true)
+	$EsselBoss/Nametag3D.display_name = "Angela (Sin demonio)"
+	hud.spawn_glitch_text("ESSEL ERA ANGELA", Color("#00ff47"))
+	hud.set_subtitle("Aioria Mujer", "\"¡No era un demonio, Patrick... era Angela! ¡Ya llegaron las patrullas y la ambulancia!\"", true)
 
 	await get_tree().create_timer(2.3).timeout
 	if not is_inside_tree():

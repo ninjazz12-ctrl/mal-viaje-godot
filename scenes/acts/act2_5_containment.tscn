@@ -280,7 +280,7 @@ material = SubResource("StandardMaterial3D_shadow_eye")
 
 [node name="Nametag3D" parent="ContainmentFigures/Shapeshifter1" instance=ExtResource("4_nametag")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
-display_name = "CAMBIAFORMA (¿Essel?)"
+display_name = "CAMBIAFORMA (¿Angela / Essel?)"
 name_color = Color(1, 0.25, 0.32, 1)
 
 [node name="Shapeshifter2" type="Node3D" parent="ContainmentFigures"]

@@ -434,12 +434,58 @@ func play_hurt() -> void:
 
 
 func play_shoot() -> void:
+	play_weapon_shot("shotgun")
+
+
+func play_weapon_shot(kind: String) -> void:
+	if kind == "mace":
+		_active_sfx.append({
+			"type": "mace_swing",
+			"duration": 0.22,
+			"elapsed": 0.0,
+			"phase": 0.0,
+			"lp": 0.0,
+			"amp": 0.42
+		})
+		return
+	var dur: float = 0.42 if kind == "shotgun" else (0.24 if kind == "rifle" else 0.26)
+	var amp: float = 0.62 if kind == "shotgun" else (0.46 if kind == "rifle" else 0.48)
+	var sub_start: float = 140.0 if kind == "shotgun" else 185.0
+	var tail_cutoff: float = 0.22 if kind == "shotgun" else 0.32
 	_active_sfx.append({
-		"type": "shoot",
-		"duration": 0.13,
+		"type": "gunshot",
+		"weapon": kind,
+		"duration": dur,
 		"elapsed": 0.0,
 		"phase": 0.0,
-		"amp": 0.18
+		"phase_rack": 0.0,
+		"lp": 0.0,
+		"sub_start": sub_start,
+		"tail_cutoff": tail_cutoff,
+		"amp": amp
+	})
+
+
+func play_gore_impact(is_lethal: bool = false) -> void:
+	_active_sfx.append({
+		"type": "gore",
+		"lethal": is_lethal,
+		"duration": 0.36 if is_lethal else 0.2,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"lp": 0.0,
+		"prev_n": 0.0,
+		"amp": 0.56 if is_lethal else 0.38
+	})
+
+
+func play_shell_clink() -> void:
+	_active_sfx.append({
+		"type": "clink",
+		"duration": 0.14,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"amp": 0.16
 	})
 
 
@@ -609,11 +655,44 @@ func _fill_sfx_buffer() -> void:
 				sfx["phase"] = fmod(float(sfx["phase"]) + h_freq * inv_rate, 1.0)
 				var saw_h: float = float(sfx["phase"]) * 2.0 - 1.0
 				val = saw_h * env * float(sfx["amp"])
-			elif kind == "shoot":
-				var s_freq: float = lerpf(540.0, 190.0, t / dur)
-				sfx["phase"] = fmod(float(sfx["phase"]) + s_freq * inv_rate, 1.0)
-				var tri_s: float = absf(float(sfx["phase"]) * 4.0 - 2.0) - 1.0
-				val = tri_s * env * float(sfx["amp"])
+			elif kind == "gunshot":
+				var n_gun: float = _rng.randf_range(-1.0, 1.0)
+				var crack_env: float = exp(-t * (22.0 if str(sfx["weapon"]) == "shotgun" else 34.0))
+				var sub_end: float = 34.0 if str(sfx["weapon"]) == "shotgun" else 52.0
+				var sub_f: float = lerpf(float(sfx["sub_start"]), sub_end, minf(t / 0.09, 1.0))
+				sfx["phase"] = fmod(float(sfx["phase"]) + sub_f * inv_rate, 1.0)
+				var sub_body: float = sin(float(sfx["phase"]) * TAU) * exp(-t * 16.0)
+				var lp_gun: float = lerpf(float(sfx["lp"]), n_gun, float(sfx["tail_cutoff"]))
+				sfx["lp"] = lp_gun
+				var echo_tail: float = lp_gun * maxf(0.0, 1.0 - t / dur) * 0.42
+				var raw_blast: float = clampf((n_gun * crack_env * 1.45 + sub_body * 1.15 + echo_tail) * 1.35, -1.0, 1.0)
+				var pump_click: float = 0.0
+				if str(sfx["weapon"]) == "shotgun" and t > 0.24 and t < 0.33:
+					sfx["phase_rack"] = fmod(float(sfx["phase_rack"]) + 940.0 * inv_rate, 1.0)
+					pump_click = sin(float(sfx["phase_rack"]) * TAU) * 0.14 * _rng.randf_range(0.5, 1.0)
+				val = (raw_blast + pump_click) * float(sfx["amp"])
+			elif kind == "mace_swing":
+				var n_sw: float = _rng.randf_range(-1.0, 1.0)
+				var lp_sw: float = lerpf(float(sfx["lp"]), n_sw, 0.09)
+				sfx["lp"] = lp_sw
+				var whoosh_env: float = sin(clampf(t / dur, 0.0, 1.0) * PI)
+				val = lp_sw * whoosh_env * float(sfx["amp"])
+			elif kind == "gore":
+				var n_gr: float = _rng.randf_range(-1.0, 1.0)
+				var hp_crunch: float = n_gr - float(sfx["prev_n"]) * 0.88
+				sfx["prev_n"] = n_gr
+				var squelch_f: float = lerpf(240.0, 48.0, minf(t / 0.14, 1.0)) + sin(t * 95.0) * 35.0
+				sfx["phase"] = fmod(float(sfx["phase"]) + squelch_f * inv_rate, 1.0)
+				var meat_thud: float = sin(float(sfx["phase"]) * TAU) * exp(-t * 11.0)
+				var bone_snap: float = hp_crunch * (1.0 if bool(sfx["lethal"]) else 0.45) * exp(-t * 28.0)
+				var lp_wet: float = lerpf(float(sfx["lp"]), n_gr, 0.18)
+				sfx["lp"] = lp_wet
+				val = clampf((meat_thud * 0.72 + bone_snap * 0.8 + lp_wet * 0.55 * env) * 1.25, -1.0, 1.0) * float(sfx["amp"])
+			elif kind == "clink":
+				var cf: float = 3150.0 if t < 0.06 else 2740.0
+				sfx["phase"] = fmod(float(sfx["phase"]) + cf * inv_rate, 1.0)
+				var pulse_c: float = 1.0 if (t < 0.035 or (t > 0.075 and t < 0.115)) else 0.0
+				val = sin(float(sfx["phase"]) * TAU) * pulse_c * env * float(sfx["amp"])
 			elif kind == "ring":
 				# Timbre retro de 4 tonos + zumbido grave de vibración.
 				var step_idx: int = mini(int(t / 0.11) % 4, 3)
