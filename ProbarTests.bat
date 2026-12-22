@@ -28,7 +28,7 @@ if not defined GODOT_CLI (
 
 echo Ejecutando verificacion automatica (tests/verify_scenes.gd)...
 echo.
-"%GODOT_CLI%" --headless --path "%~dp0" --script res://tests/verify_scenes.gd
+"%GODOT_CLI%" --headless --path . --script res://tests/verify_scenes.gd
 echo.
 if %errorlevel% equ 0 (
     echo [OK] Todas las pruebas pasaron correctamente.

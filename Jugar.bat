@@ -35,5 +35,5 @@ if not defined GODOT_EXE (
 )
 
 echo Iniciando Mal Presentimiento: Essel...
-start "" "%GODOT_EXE%" --path "%~dp0"
+start "" "%GODOT_EXE%" --path .
 exit /b 0
