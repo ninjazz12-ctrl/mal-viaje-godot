@@ -426,6 +426,7 @@ func _ensure_default_input_actions() -> void:
 		"move_left": [KEY_A, KEY_LEFT],
 		"move_right": [KEY_D, KEY_RIGHT],
 		"interact": [KEY_E, KEY_SPACE],
+		"jump": [KEY_SPACE],
 		"sprint": [KEY_SHIFT],
 		"shove_dash": [KEY_Q],
 		"cycle_target": [KEY_TAB],

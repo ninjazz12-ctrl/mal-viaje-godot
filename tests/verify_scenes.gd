@@ -336,10 +336,13 @@ func _test_act1_flow() -> void:
 	assert(house.player.static_mode, "En Acto 2 Player debe iniciar en modo estático")
 	assert(house.get_node("AngelaVisual/Nametag3D").display_name == "Angela", "Debe mostrar nametag de Angela")
 	assert(house.get_node("AioriaVisual/Nametag3D").display_name == "Aioria Mujer", "Debe mostrar nametag de Aioria Mujer")
+	assert(house.get_node("JustinVisual/Nametag3D").display_name == "Justin", "Debe mostrar nametag de Justin")
 	house._take_first_dose()
 	assert(not house.lsd_tab_1.visible and house.hud.dose_popup.visible, "Debe mostrarse sprite de LSD al tomar 1ra dosis")
 	house._start_psychosis_phone()
 	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible, "La psicosis debe abrir el teléfono corrupto")
+	assert(house.angela_nametag.display_name == "Angela?", "Tras 2da dosis el nombre debe cambiar a Angela?")
+	assert(house.justin_blood_overlay.visible, "Tras 2da dosis debe activarse la alucinación de sangre en Justin")
 	house._throw_phone_at_wall()
 	assert(not house.hud.phone_panel.visible and house.phone_3d.visible, "Al lanzar teléfono debe ocultarse UI y volar Phone3D")
 	house._start_npc_fight()
@@ -351,16 +354,26 @@ func _test_act1_flow() -> void:
 		house._step_npcs_physics(0.1)
 	var dist_after: float = house.angela_visual.global_position.distance_to(house.player.global_position)
 	assert(dist_after < dist_before, "Las chicas deben acercarse físicamente hacia Patrick")
-	# Acerca a Angela frente a Patrick para probar impacto, sangre, retroceso y caída final.
+	# Prueba: tumbar a Aioria Mujer cancela su llamada pero Justin logra llamar a la policía.
+	house.angela_visual.global_position = Vector3(-3.2, 0.0, -3.2)
+	for _a: int in 3:
+		house.aioria_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
+		await physics_frame
+		house._punch_npc()
+	assert(house._aioria_call_cancelled and not house._aioria_calling, "Al tumbar a Aioria Mujer debe cancelarse su llamada")
+	house._update_police_calls(2.0)
+	assert(house._police_called_by_justin and house._police_called, "Justin debe lograr completar la llamada a la policía")
+	# Prueba: golpes a Angela aceleran transformación Angela? -> ESSELYN, generan sangre y caída final con 'Oh no...'.
 	house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
 	await physics_frame
 	house._punch_npc()
-	assert(house._fight_hits == 1 and house._blood_bursts_spawned >= 1, "El golpe debe generar partículas de sangre y contar impacto")
+	assert(house._angela_hits == 1 and house._blood_bursts_spawned >= 1, "El golpe debe generar partículas de sangre y contar impacto")
 	assert(house.angela_visual.velocity.length() > 1.0, "El golpe debe aplicar impulso físico de retroceso")
 	for _p: int in 4:
 		house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
 		house._punch_npc()
 	assert(house._phase == house.Act2Phase.KNOCKDOWN_REALIZATION, "El último golpe debe activar la caída y reacción")
+	assert(house.angela_nametag.display_name == "ESSELYN", "Al completar la transformación el nombre debe ser ESSELYN")
 	assert(bool(house._fallen_npc.get("knocked_down", false)), "La chica debe quedar caída y no levantarse")
 	assert(house.hud.subtitle_label.text.contains("Oh no"), "Patrick debe decir 'Oh no...' tras el último golpe")
 	assert(not house.hud.hands_layer.visible, "Tras el último golpe deben ocultarse los puños")
@@ -373,11 +386,39 @@ func _test_act1_flow() -> void:
 	var room3: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
 	root.add_child(room3)
 	await process_frame
-	assert(room3.semi_demon.visible and room3.door_node.visible, "Al despertar debe haber semi-demonio y puerta")
+	assert(room3.semi_demon.visible and room3.door_node.visible, "Al despertar debe haber ESSELYN y puerta")
+	assert(room3.semi_demon is CharacterBody3D, "ESSELYN en Acto 3 debe tener colisión CharacterBody3D")
+	assert(room3.player.jump_enabled, "En Acto 3 Patrick debe poder saltar obstáculos como la camilla")
+	assert(room3.demon_nametag.display_name == "ESSELYN", "El nametag del Acto 3 debe mostrar ESSELYN")
 	assert(room3.semi_demon.get_node_or_null("ZombieModel") != null, "Acto 3 SemiDemon debe usar ZombieModel")
 	assert(room3.room_props.get_node_or_null("CuartoOscuroProps") != null, "Acto 3 RoomProps debe usar CuartoOscuroProps")
 	var zombie_ap := room3.semi_demon.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	assert(zombie_ap != null and zombie_ap.is_playing(), "ZombieModel debe reproducir su animación al iniciar Acto 3")
+	# Prueba: ni Player ni ESSELYN spawnean atascados y ambos se mueven libremente en el cuarto.
+	await physics_frame
+	await physics_frame
+	var p_start: Vector3 = room3.player.global_position
+	room3.player.velocity = Vector3(0.0, 0.0, -4.0)
+	room3.player.move_and_slide()
+	assert(room3.player.global_position.distance_to(p_start) > 0.02, "Patrick no debe spawnear bloqueado en Acto 3")
+	room3.player.global_position = p_start
+	room3._chase_delay_left = 0.0
+	room3._parry_cooldown = 99.0
+	var d_start: float = room3.semi_demon.global_position.distance_to(room3.player.global_position)
+	for _chase: int in 30:
+		await physics_frame
+	var d_after: float = room3.semi_demon.global_position.distance_to(room3.player.global_position)
+	assert(d_after < d_start - 0.5, "ESSELYN debe poder acercarse libremente hacia Patrick sin quedar atascada")
+	# Prueba: animación de ahorcamiento + Ring-Timing QTE de 2 pasos desbloquea la puerta.
+	room3._start_choke_qte()
+	assert(room3._stage == room3.RoomStage.CHOKE_QTE and room3._choke_arms_rig.visible and room3.hud.is_ring_qte_active(), "El agarre debe mostrar los brazos ahorcando y el Ring-Timing QTE")
+	room3.hud._ring_qte_elapsed = room3.hud._ring_qte_duration * 0.70
+	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 1 del Ring-Timing QTE debe aceptarse en zona verde")
+	await room3.get_tree().create_timer(0.35).timeout
+	assert(room3.hud.is_ring_qte_active() and room3._choke_step == 2, "Debe avanzar al paso 2 del QTE de ahorcamiento")
+	room3.hud._ring_qte_elapsed = room3.hud._ring_qte_duration * 0.70
+	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 2 del Ring-Timing QTE debe liberar a Patrick")
+	assert(room3._stage == room3.RoomStage.SEMI_DEMON_ESCAPE and not room3._choke_arms_rig.visible and room3._door_unlocked, "Superar el QTE de ahorcamiento debe soltar a Patrick y desbloquear la puerta")
 	room3._enter_empty_room()
 	await room3.get_tree().create_timer(0.35).timeout
 	assert(not room3.semi_demon.visible and not room3.door_node.visible and not room3.room_props.visible, "El otro cuarto debe quedar vacío con solo 4 paredes")

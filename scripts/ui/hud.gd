@@ -6,6 +6,7 @@ signal menu_requested
 signal phone_message_read(index: int, message: Dictionary)
 signal all_phone_messages_read
 signal phone_reply_selected(reply_text: String)
+signal ring_qte_resolved(success: bool, perfect: bool)
 
 const GLITCH_PHRASES: PackedStringArray = [
 	"TODO ES IA",
@@ -125,6 +126,16 @@ var _achievement_panel: PanelContainer
 var _achievement_title: Label
 var _achievement_desc: Label
 var _achievement_tween: Tween
+var _ring_qte_root: Control
+var _ring_qte_canvas: Control
+var _ring_qte_prompt_label: Label
+var _ring_qte_key_label: Label
+var _ring_qte_result_label: Label
+var _ring_qte_active: bool = false
+var _ring_qte_target_key: String = "E"
+var _ring_qte_elapsed: float = 0.0
+var _ring_qte_duration: float = 1.25
+var _ring_qte_result_timer: float = 0.0
 var _normal_subtitle_style: StyleBoxFlat
 var _demon_subtitle_style: StyleBoxFlat
 var _normal_phone_style: StyleBoxFlat
@@ -140,6 +151,7 @@ func _ready() -> void:
 	_meter_base_offset_right = center_meter.offset_right
 	_meter_base_offset_top = center_meter.offset_top
 	_build_achievement_banner()
+	_build_ring_qte_ui()
 
 	menu_button.focus_mode = Control.FOCUS_NONE
 	options_button.focus_mode = Control.FOCUS_NONE
@@ -204,6 +216,15 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _ring_qte_active and not get_tree().paused:
+		if event is InputEventKey:
+			var ke := event as InputEventKey
+			if ke.pressed and not ke.echo:
+				var pressed: String = _keycode_to_qte_key(ke.physical_keycode)
+				if not pressed.is_empty():
+					get_viewport().set_input_as_handled()
+					submit_ring_qte_input(pressed)
+					return
 	if GameState.body == null or not GameState.body.simulation_active or get_tree().paused:
 		return
 	if event.is_action_pressed("cycle_target"):
@@ -236,7 +257,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	reticle.visible = (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not phone_panel.visible and not options_menu.visible)
+	_update_ring_qte(delta)
+	reticle.visible = (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not phone_panel.visible and not options_menu.visible and not _ring_qte_active)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
@@ -521,6 +543,181 @@ func _build_achievement_banner() -> void:
 	vbox.add_child(_achievement_desc)
 
 	add_child(_achievement_panel)
+
+
+func start_ring_qte(key_label: String, prompt_text: String, duration: float = 1.25) -> void:
+	if _ring_qte_root == null:
+		return
+	_ring_qte_active = true
+	_ring_qte_target_key = key_label.to_upper()
+	_ring_qte_elapsed = 0.0
+	_ring_qte_duration = maxf(duration, 0.45)
+	_ring_qte_result_timer = 0.0
+	_ring_qte_prompt_label.text = prompt_text
+	_ring_qte_key_label.text = _ring_qte_target_key
+	_ring_qte_key_label.add_theme_color_override("font_color", Color.WHITE)
+	_ring_qte_result_label.visible = false
+	_ring_qte_root.visible = true
+	_ring_qte_canvas.queue_redraw()
+
+
+func cancel_ring_qte() -> void:
+	_ring_qte_active = false
+	_ring_qte_result_timer = 0.0
+	if _ring_qte_root != null:
+		_ring_qte_root.visible = false
+
+
+func is_ring_qte_active() -> bool:
+	return _ring_qte_active
+
+
+func submit_ring_qte_input(pressed_key: String) -> bool:
+	if not _ring_qte_active:
+		return false
+	var ratio: float = clampf(_ring_qte_elapsed / maxf(_ring_qte_duration, 0.01), 0.0, 1.0)
+	var key_match: bool = pressed_key.to_upper() == _ring_qte_target_key
+	var in_window: bool = ratio >= 0.50 and ratio <= 0.90
+	var is_perfect: bool = ratio >= 0.62 and ratio <= 0.80
+	var ok: bool = key_match and in_window
+	_finish_ring_qte(ok, is_perfect and ok)
+	return ok
+
+
+func _finish_ring_qte(success: bool, perfect: bool) -> void:
+	_ring_qte_active = false
+	_ring_qte_result_timer = 0.48
+	_ring_qte_result_label.visible = true
+	if success:
+		_ring_qte_result_label.text = "¡PERFECTO!" if perfect else "¡LIBERADO!"
+		_ring_qte_result_label.add_theme_color_override("font_color", Color("#00ff47") if perfect else Color("#ffd147"))
+		_ring_qte_key_label.add_theme_color_override("font_color", Color("#00ff47"))
+	else:
+		_ring_qte_result_label.text = "¡FALLASTE!"
+		_ring_qte_result_label.add_theme_color_override("font_color", Color("#ff3545"))
+		_ring_qte_key_label.add_theme_color_override("font_color", Color("#ff3545"))
+	_ring_qte_canvas.queue_redraw()
+	ring_qte_resolved.emit(success, perfect)
+
+
+func _update_ring_qte(delta: float) -> void:
+	if _ring_qte_root == null or not _ring_qte_root.visible:
+		return
+	if _ring_qte_active:
+		_ring_qte_elapsed += delta
+		_ring_qte_canvas.queue_redraw()
+		if _ring_qte_elapsed >= _ring_qte_duration:
+			_finish_ring_qte(false, false)
+	elif _ring_qte_result_timer > 0.0:
+		_ring_qte_result_timer -= delta
+		if _ring_qte_result_timer <= 0.0:
+			_ring_qte_root.visible = false
+
+
+func _keycode_to_qte_key(keycode: Key) -> String:
+	match keycode:
+		KEY_E:
+			return "E"
+		KEY_Q:
+			return "Q"
+		KEY_A:
+			return "A"
+		KEY_D:
+			return "D"
+		KEY_W:
+			return "W"
+		KEY_S:
+			return "S"
+		KEY_SPACE:
+			return "ESPACIO"
+	return ""
+
+
+func _build_ring_qte_ui() -> void:
+	_ring_qte_root = Control.new()
+	_ring_qte_root.name = "RingQteOverlay"
+	_ring_qte_root.visible = false
+	_ring_qte_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring_qte_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_ring_qte_root)
+
+	_ring_qte_prompt_label = Label.new()
+	_ring_qte_prompt_label.anchor_left = 0.5
+	_ring_qte_prompt_label.anchor_right = 0.5
+	_ring_qte_prompt_label.anchor_top = 0.5
+	_ring_qte_prompt_label.anchor_bottom = 0.5
+	_ring_qte_prompt_label.offset_left = -280.0
+	_ring_qte_prompt_label.offset_right = 280.0
+	_ring_qte_prompt_label.offset_top = -178.0
+	_ring_qte_prompt_label.offset_bottom = -142.0
+	_ring_qte_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_qte_prompt_label.add_theme_color_override("font_color", Color("#ffd84d"))
+	_ring_qte_prompt_label.add_theme_font_size_override("font_size", 18)
+	_ring_qte_root.add_child(_ring_qte_prompt_label)
+
+	_ring_qte_canvas = Control.new()
+	_ring_qte_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring_qte_canvas.anchor_left = 0.5
+	_ring_qte_canvas.anchor_right = 0.5
+	_ring_qte_canvas.anchor_top = 0.5
+	_ring_qte_canvas.anchor_bottom = 0.5
+	_ring_qte_canvas.offset_left = -150.0
+	_ring_qte_canvas.offset_right = 150.0
+	_ring_qte_canvas.offset_top = -150.0
+	_ring_qte_canvas.offset_bottom = 150.0
+	_ring_qte_canvas.draw.connect(_draw_ring_qte)
+	_ring_qte_root.add_child(_ring_qte_canvas)
+
+	_ring_qte_key_label = Label.new()
+	_ring_qte_key_label.anchor_left = 0.5
+	_ring_qte_key_label.anchor_right = 0.5
+	_ring_qte_key_label.anchor_top = 0.5
+	_ring_qte_key_label.anchor_bottom = 0.5
+	_ring_qte_key_label.offset_left = -64.0
+	_ring_qte_key_label.offset_right = 64.0
+	_ring_qte_key_label.offset_top = -26.0
+	_ring_qte_key_label.offset_bottom = 26.0
+	_ring_qte_key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_qte_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_ring_qte_key_label.add_theme_font_size_override("font_size", 32)
+	_ring_qte_root.add_child(_ring_qte_key_label)
+
+	_ring_qte_result_label = Label.new()
+	_ring_qte_result_label.visible = false
+	_ring_qte_result_label.anchor_left = 0.5
+	_ring_qte_result_label.anchor_right = 0.5
+	_ring_qte_result_label.anchor_top = 0.5
+	_ring_qte_result_label.anchor_bottom = 0.5
+	_ring_qte_result_label.offset_left = -180.0
+	_ring_qte_result_label.offset_right = 180.0
+	_ring_qte_result_label.offset_top = 86.0
+	_ring_qte_result_label.offset_bottom = 122.0
+	_ring_qte_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ring_qte_result_label.add_theme_font_size_override("font_size", 22)
+	_ring_qte_root.add_child(_ring_qte_result_label)
+
+
+func _draw_ring_qte() -> void:
+	if _ring_qte_canvas == null:
+		return
+	var center: Vector2 = _ring_qte_canvas.size * 0.5
+	var ratio: float = clampf(_ring_qte_elapsed / maxf(_ring_qte_duration, 0.01), 0.0, 1.0)
+	var in_sweet: bool = ratio >= 0.50 and ratio <= 0.90
+
+	# Fondo circular oscuro detrás de la tecla.
+	_ring_qte_canvas.draw_circle(center, 44.0, Color(0.02, 0.03, 0.02, 0.88))
+
+	# Zona objetivo (anillo verde entre radio 46 y 62).
+	var zone_col: Color = Color(0.0, 1.0, 0.35, 0.38 if in_sweet else 0.18)
+	_ring_qte_canvas.draw_arc(center, 54.0, 0.0, TAU, 48, zone_col, 14.0, true)
+	_ring_qte_canvas.draw_arc(center, 46.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
+	_ring_qte_canvas.draw_arc(center, 62.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
+
+	# Anillo exterior que se contrae hacia la zona verde.
+	if _ring_qte_active:
+		var outer_r: float = lerpf(132.0, 26.0, ratio)
+		var ring_col: Color = Color("#00ff47") if in_sweet else (Color("#ff4d5a") if ratio > 0.90 else Color("#ffd84d"))
+		_ring_qte_canvas.draw_arc(center, outer_r, 0.0, TAU, 56, ring_col, 5.0, true)
 
 
 func show_qte_meter(title: String = "FORCEJEO PARA LIBERARTE", show_police: bool = true) -> void:

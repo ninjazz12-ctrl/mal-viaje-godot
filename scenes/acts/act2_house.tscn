@@ -1,10 +1,11 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=38 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act2_house.gd" id="1_act2_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
 [ext_resource type="Texture2D" path="res://assets/sprites/LSD.png" id="5_lsd_tex"]
+[ext_resource type="PackedScene" path="res://assets/3d/EYES/DEMONIO/zombie_schoolgirl.glb" id="6_esselyn_demon"]
 
 [sub_resource type="Environment" id="Environment_house"]
 background_mode = 1
@@ -80,6 +81,21 @@ albedo_color = Color(0.85, 0.15, 0.22, 1)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eye_aioria"]
 albedo_color = Color(0.49, 0.23, 0.93, 1)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_justin_hair"]
+albedo_color = Color(0.12, 0.1, 0.09, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_justin_hoodie"]
+albedo_color = Color(0.16, 0.28, 0.22, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_justin_eye"]
+albedo_color = Color(0.1, 0.12, 0.14, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blood_face"]
+albedo_color = Color(0.68, 0.02, 0.03, 0.95)
+emission_enabled = true
+emission = Color(0.24, 0.0, 0.01, 1)
+emission_energy_multiplier = 0.35
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pizza"]
 albedo_color = Color(0.94, 0.87, 0.75, 1)
 
@@ -91,6 +107,12 @@ albedo_color = Color(0.12, 0.16, 0.22, 1)
 emission_enabled = true
 emission = Color(0, 1, 0.45, 1)
 emission_energy_multiplier = 1.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_phone_call"]
+albedo_color = Color(0.1, 0.14, 0.2, 1)
+emission_enabled = true
+emission = Color(0.25, 0.65, 1.0, 1)
+emission_energy_multiplier = 1.35
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lsd_tab"]
 albedo_texture = ExtResource("5_lsd_tex")
@@ -259,27 +281,29 @@ shape = SubResource("CapsuleShape3D_npc")
 
 [node name="BodyRig" type="Node3D" parent="AngelaVisual"]
 
-[node name="Head" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
+[node name="HumanForm" type="Node3D" parent="AngelaVisual/BodyRig"]
+
+[node name="Head" type="CSGBox3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
 size = Vector3(0.52, 0.48, 0.48)
 material = SubResource("StandardMaterial3D_skin")
 
-[node name="EyeL" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
+[node name="EyeL" type="CSGBox3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.2, 0.24)
 size = Vector3(0.1, 0.12, 0.03)
 material = SubResource("StandardMaterial3D_eye_angela")
 
-[node name="EyeR" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
+[node name="EyeR" type="CSGBox3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.2, 0.24)
 size = Vector3(0.1, 0.12, 0.03)
 material = SubResource("StandardMaterial3D_eye_angela")
 
-[node name="HairTop" type="CSGBox3D" parent="AngelaVisual/BodyRig"]
+[node name="HairTop" type="CSGBox3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.44, -0.02)
 size = Vector3(0.58, 0.16, 0.54)
 material = SubResource("StandardMaterial3D_angela_hair")
 
-[node name="HairBack" type="CSGCylinder3D" parent="AngelaVisual/BodyRig"]
+[node name="HairBack" type="CSGCylinder3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.26)
 radius = 0.34
 height = 0.9
@@ -287,15 +311,7 @@ cone = true
 sides = 5
 material = SubResource("StandardMaterial3D_angela_hair")
 
-[node name="Halo" type="CSGTorus3D" parent="AngelaVisual/BodyRig"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
-inner_radius = 0.21
-outer_radius = 0.28
-sides = 8
-ring_sides = 5
-material = SubResource("StandardMaterial3D_halo")
-
-[node name="Torso" type="CSGCylinder3D" parent="AngelaVisual/BodyRig"]
+[node name="Torso" type="CSGCylinder3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
 radius = 0.3
 height = 0.62
@@ -303,7 +319,7 @@ cone = true
 sides = 5
 material = SubResource("StandardMaterial3D_angela_shirt")
 
-[node name="Skirt" type="CSGCylinder3D" parent="AngelaVisual/BodyRig"]
+[node name="Skirt" type="CSGCylinder3D" parent="AngelaVisual/BodyRig/HumanForm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
 radius = 0.36
 height = 0.28
@@ -311,8 +327,22 @@ cone = true
 sides = 6
 material = SubResource("StandardMaterial3D_angela_skirt")
 
+[node name="DemonForm" type="Node3D" parent="AngelaVisual/BodyRig"]
+visible = false
+
+[node name="EsselynModel" parent="AngelaVisual/BodyRig/DemonForm" instance=ExtResource("6_esselyn_demon")]
+transform = Transform3D(-0.92, 0, 0, 0, 0.92, 0, 0, 0, -0.92, 0, 0, 0)
+
+[node name="Halo" type="CSGTorus3D" parent="AngelaVisual/BodyRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+inner_radius = 0.21
+outer_radius = 0.28
+sides = 8
+ring_sides = 5
+material = SubResource("StandardMaterial3D_halo")
+
 [node name="Nametag3D" parent="AngelaVisual" instance=ExtResource("4_nametag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.08, 0)
 display_name = "Angela"
 
 [node name="AioriaVisual" type="CharacterBody3D" parent="."]
@@ -362,9 +392,86 @@ cone = true
 sides = 5
 material = SubResource("StandardMaterial3D_aioria_outfit")
 
+[node name="CallPhone" type="MeshInstance3D" parent="AioriaVisual/BodyRig"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 1.14, 0.18)
+mesh = SubResource("BoxMesh_phone3d")
+surface_material_override/0 = SubResource("StandardMaterial3D_phone_call")
+
 [node name="Nametag3D" parent="AioriaVisual" instance=ExtResource("4_nametag")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.82, 0)
 display_name = "Aioria Mujer"
+
+[node name="JustinVisual" type="StaticBody3D" parent="."]
+transform = Transform3D(0.588, 0, -0.809, 0, 1, 0, 0.809, 0, 0.588, 2.85, 0, -0.35)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="JustinVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+shape = SubResource("CapsuleShape3D_npc")
+
+[node name="BodyRig" type="Node3D" parent="JustinVisual"]
+
+[node name="Head" type="CSGBox3D" parent="JustinVisual/BodyRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.22, 0)
+size = Vector3(0.5, 0.48, 0.48)
+material = SubResource("StandardMaterial3D_skin")
+
+[node name="EyeL" type="CSGBox3D" parent="JustinVisual/BodyRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 1.24, 0.24)
+size = Vector3(0.09, 0.1, 0.03)
+material = SubResource("StandardMaterial3D_justin_eye")
+
+[node name="EyeR" type="CSGBox3D" parent="JustinVisual/BodyRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 1.24, 0.24)
+size = Vector3(0.09, 0.1, 0.03)
+material = SubResource("StandardMaterial3D_justin_eye")
+
+[node name="HairTop" type="CSGBox3D" parent="JustinVisual/BodyRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, -0.02)
+size = Vector3(0.54, 0.15, 0.52)
+material = SubResource("StandardMaterial3D_justin_hair")
+
+[node name="Torso" type="CSGCylinder3D" parent="JustinVisual/BodyRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0)
+radius = 0.32
+height = 0.68
+sides = 6
+material = SubResource("StandardMaterial3D_justin_hoodie")
+
+[node name="BloodFaceOverlay" type="Node3D" parent="JustinVisual/BodyRig"]
+visible = false
+
+[node name="StreakCrown" type="CSGBox3D" parent="JustinVisual/BodyRig/BloodFaceOverlay"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.42, 0.245)
+size = Vector3(0.46, 0.1, 0.025)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="StreakLeft" type="CSGBox3D" parent="JustinVisual/BodyRig/BloodFaceOverlay"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.18, 0.248)
+size = Vector3(0.09, 0.42, 0.025)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="StreakCenter" type="CSGBox3D" parent="JustinVisual/BodyRig/BloodFaceOverlay"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.01, 1.16, 0.249)
+size = Vector3(0.08, 0.44, 0.025)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="StreakRight" type="CSGBox3D" parent="JustinVisual/BodyRig/BloodFaceOverlay"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 1.2, 0.248)
+size = Vector3(0.085, 0.38, 0.025)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="CallPhone" type="MeshInstance3D" parent="JustinVisual/BodyRig"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 1.16, 0.22)
+mesh = SubResource("BoxMesh_phone3d")
+surface_material_override/0 = SubResource("StandardMaterial3D_phone_call")
+
+[node name="Nametag3D" parent="JustinVisual" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.88, 0)
+display_name = "Justin"
 
 [node name="Phone3D" type="MeshInstance3D" parent="."]
 visible = false
@@ -375,7 +482,7 @@ surface_material_override/0 = SubResource("StandardMaterial3D_phone3d")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 1.4)
 head_bob_enabled = false
 static_mode = true
-static_look_yaw_limit_deg = 42.0
-static_look_pitch_limit_deg = 20.0
+static_look_yaw_limit_deg = 62.0
+static_look_pitch_limit_deg = 22.0
 
 [node name="HUD" parent="." instance=ExtResource("3_hud")]
