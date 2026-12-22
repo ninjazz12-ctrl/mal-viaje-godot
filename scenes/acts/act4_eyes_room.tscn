@@ -1,0 +1,463 @@
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://scripts/acts/act4_eyes_room.gd" id="1_eyes_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/cage_spider.glb" id="5_cage_spider"]
+[ext_resource type="PackedScene" path="res://assets/3d/cry_wolf.glb" id="6_cry_wolf"]
+
+[sub_resource type="Environment" id="Environment_eyes"]
+background_mode = 1
+background_color = Color(0.02, 0.015, 0.03, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.64, 0.72, 1)
+ambient_light_energy = 0.78
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.03, 0.02, 0.04, 1)
+fog_density = 0.022
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abyss_floor"]
+albedo_color = Color(0.08, 0.075, 0.095, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_abyss_wall"]
+albedo_color = Color(0.04, 0.03, 0.05, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_path_strip"]
+albedo_color = Color(0.18, 0.16, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_door_frame"]
+albedo_color = Color(0.09, 0.08, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_door_north"]
+albedo_color = Color(0.68, 0.08, 0.14, 1)
+emission_enabled = true
+emission = Color(0.95, 0.1, 0.18, 1)
+emission_energy_multiplier = 1.25
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_door_west"]
+albedo_color = Color(0.06, 0.45, 0.2, 1)
+emission_enabled = true
+emission = Color(0, 1, 0.35, 1)
+emission_energy_multiplier = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_door_east"]
+albedo_color = Color(0.32, 0.12, 0.52, 1)
+emission_enabled = true
+emission = Color(0.55, 0.22, 0.95, 1)
+emission_energy_multiplier = 0.85
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_door"]
+size = Vector3(2.8, 3.2, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pier_wood"]
+albedo_color = Color(0.11, 0.09, 0.08, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_black_sea"]
+albedo_color = Color(0.01, 0.032, 0.025, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tv_case"]
+albedo_color = Color(0.09, 0.08, 0.11, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_relic"]
+size = Vector3(2.8, 2.8, 2.8)
+
+[node name="Act4EyesRoom" type="Node3D"]
+script = ExtResource("1_eyes_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_eyes")
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="LightCenter" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.8, -1)
+light_color = Color(0.92, 0.95, 1, 1)
+light_energy = 2.2
+omni_range = 28.0
+
+[node name="LightSouth" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.2, 12)
+light_color = Color(0.84, 0.88, 0.98, 1)
+light_energy = 1.4
+omni_range = 20.0
+
+[node name="LightNorthDoor" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, -16.5)
+light_color = Color(1, 0.26, 0.32, 1)
+light_energy = 1.85
+omni_range = 14.0
+
+[node name="LightWestDoor" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 3.2, -1)
+light_color = Color(0.15, 1, 0.45, 1)
+light_energy = 1.25
+omni_range = 12.0
+
+[node name="LightEastDoor" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 3.2, -1)
+light_color = Color(0.68, 0.32, 1, 1)
+light_energy = 1.25
+omni_range = 12.0
+
+[node name="RoomShell" type="Node3D" parent="."]
+
+[node name="Floor" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(38.4, 0.2, 38.4)
+material = SubResource("StandardMaterial3D_abyss_floor")
+
+[node name="CenterRunway" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -1)
+size = Vector3(3.4, 0.02, 34)
+material = SubResource("StandardMaterial3D_path_strip")
+
+[node name="CrossRunway" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, -1)
+size = Vector3(34, 0.02, 3.4)
+material = SubResource("StandardMaterial3D_path_strip")
+
+[node name="Ceiling" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+size = Vector3(38.4, 0.2, 38.4)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallNorth" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, -19.15)
+use_collision = true
+size = Vector3(38.4, 9.6, 0.3)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallSouth" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 19.15)
+use_collision = true
+size = Vector3(38.4, 9.6, 0.3)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.15, 4.8, 0)
+use_collision = true
+size = Vector3(0.3, 9.6, 38.4)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="RoomShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.15, 4.8, 0)
+use_collision = true
+size = Vector3(0.3, 9.6, 38.4)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="EyesContainer" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="NorthDoor" type="Node3D" parent="Doors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -18.85)
+
+[node name="Frame" type="CSGBox3D" parent="Doors/NorthDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+size = Vector3(2.2, 3.2, 0.24)
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="Panel" type="CSGBox3D" parent="Doors/NorthDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0.08)
+size = Vector3(1.85, 3, 0.14)
+material = SubResource("StandardMaterial3D_door_north")
+
+[node name="NorthDoorArea" type="Area3D" parent="Doors/NorthDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 1.1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Doors/NorthDoor/NorthDoorArea"]
+shape = SubResource("BoxShape3D_door")
+
+[node name="SealGreen" type="CSGSphere3D" parent="Doors/NorthDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 3.45, 0.16)
+radius = 0.18
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="SealViolet" type="CSGSphere3D" parent="Doors/NorthDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 3.45, 0.16)
+radius = 0.18
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="WestDoor" type="Node3D" parent="Doors"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -18.85, 0, -1)
+
+[node name="Frame" type="CSGBox3D" parent="Doors/WestDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+size = Vector3(2, 3, 0.24)
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="Panel" type="CSGBox3D" parent="Doors/WestDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0.08)
+size = Vector3(1.65, 2.8, 0.14)
+material = SubResource("StandardMaterial3D_door_west")
+
+[node name="WestDoorArea" type="Area3D" parent="Doors/WestDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 1.1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Doors/WestDoor/WestDoorArea"]
+shape = SubResource("BoxShape3D_door")
+
+[node name="EastDoor" type="Node3D" parent="Doors"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18.85, 0, -1)
+
+[node name="Frame" type="CSGBox3D" parent="Doors/EastDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+size = Vector3(2, 3, 0.24)
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="Panel" type="CSGBox3D" parent="Doors/EastDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0.08)
+size = Vector3(1.65, 2.8, 0.14)
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="EastDoorArea" type="Area3D" parent="Doors/EastDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 1.1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Doors/EastDoor/EastDoorArea"]
+shape = SubResource("BoxShape3D_door")
+
+[node name="ZonePier" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -120, 0, 0)
+
+[node name="PierFloor" type="CSGBox3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -13)
+use_collision = true
+size = Vector3(4.6, 0.2, 34)
+material = SubResource("StandardMaterial3D_pier_wood")
+
+[node name="AbyssSea" type="CSGBox3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, -13)
+size = Vector3(60, 0.2, 60)
+material = SubResource("StandardMaterial3D_black_sea")
+
+[node name="BoundWest" type="CSGBox3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 1.5, -13)
+visible = false
+use_collision = true
+size = Vector3(0.3, 3, 34.4)
+
+[node name="BoundEast" type="CSGBox3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 1.5, -13)
+visible = false
+use_collision = true
+size = Vector3(0.3, 3, 34.4)
+
+[node name="BoundSouth" type="CSGBox3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 4.1)
+visible = false
+use_collision = true
+size = Vector3(5, 3, 0.3)
+
+[node name="BoundNorth" type="CSGBox3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -30.1)
+visible = false
+use_collision = true
+size = Vector3(5, 3, 0.3)
+
+[node name="LightPier1" type="OmniLight3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -4)
+light_color = Color(0.2, 1, 0.48, 1)
+light_energy = 1.4
+omni_range = 15.0
+
+[node name="LightPier2" type="OmniLight3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -15)
+light_color = Color(0.18, 0.92, 0.45, 1)
+light_energy = 1.3
+omni_range = 15.0
+
+[node name="LightPierEnd" type="OmniLight3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -26.5)
+light_color = Color(0.1, 1, 0.45, 1)
+light_energy = 1.85
+omni_range = 14.0
+
+[node name="PierReturnDoor" type="Node3D" parent="ZonePier"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 3.6)
+
+[node name="Frame" type="CSGBox3D" parent="ZonePier/PierReturnDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+size = Vector3(2, 3, 0.24)
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="Panel" type="CSGBox3D" parent="ZonePier/PierReturnDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0.08)
+size = Vector3(1.65, 2.8, 0.14)
+material = SubResource("StandardMaterial3D_door_west")
+
+[node name="PierReturnArea" type="Area3D" parent="ZonePier/PierReturnDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZonePier/PierReturnDoor/PierReturnArea"]
+shape = SubResource("BoxShape3D_door")
+
+[node name="FacelessFigure" type="Node3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -28.6)
+
+[node name="CageSpiderModel" parent="ZonePier/FacelessFigure" instance=ExtResource("5_cage_spider")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, -0.22, 0, 0)
+
+[node name="Nametag3D" parent="ZonePier/FacelessFigure" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+display_name = "INOFENSIVO"
+
+[node name="RelicGreen" type="CSGSphere3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -26.5)
+radius = 0.34
+material = SubResource("StandardMaterial3D_door_west")
+
+[node name="GreenRelicArea" type="Area3D" parent="ZonePier"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -26.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZonePier/GreenRelicArea"]
+shape = SubResource("BoxShape3D_relic")
+
+[node name="ZoneTVHall" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 0, 0)
+
+[node name="Floor" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -12)
+use_collision = true
+size = Vector3(6.4, 0.2, 32)
+material = SubResource("StandardMaterial3D_abyss_floor")
+
+[node name="Ceiling" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7, -12)
+size = Vector3(6.4, 0.2, 32)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallL" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 2.3, -12)
+use_collision = true
+size = Vector3(0.3, 4.8, 32.4)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallR" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2.3, -12)
+use_collision = true
+size = Vector3(0.3, 4.8, 32.4)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallN" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, -28.1)
+use_collision = true
+size = Vector3(6.8, 4.8, 0.3)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="WallS" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 4.1)
+use_collision = true
+size = Vector3(6.8, 4.8, 0.3)
+material = SubResource("StandardMaterial3D_abyss_wall")
+
+[node name="LightTV1" type="OmniLight3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -5)
+light_color = Color(0.68, 0.35, 1, 1)
+light_energy = 1.5
+omni_range = 16.0
+
+[node name="LightTV2" type="OmniLight3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -18)
+light_color = Color(0.75, 0.28, 1, 1)
+light_energy = 1.75
+omni_range = 16.0
+
+[node name="HallReturnDoor" type="Node3D" parent="ZoneTVHall"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 3.6)
+
+[node name="Frame" type="CSGBox3D" parent="ZoneTVHall/HallReturnDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+size = Vector3(2, 3, 0.24)
+material = SubResource("StandardMaterial3D_door_frame")
+
+[node name="Panel" type="CSGBox3D" parent="ZoneTVHall/HallReturnDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0.08)
+size = Vector3(1.65, 2.8, 0.14)
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="HallReturnArea" type="Area3D" parent="ZoneTVHall/HallReturnDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZoneTVHall/HallReturnDoor/HallReturnArea"]
+shape = SubResource("BoxShape3D_door")
+
+[node name="TVs" type="Node3D" parent="ZoneTVHall"]
+
+[node name="TVL1" type="CSGBox3D" parent="ZoneTVHall/TVs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.85, -5)
+size = Vector3(0.8, 1.2, 1.2)
+material = SubResource("StandardMaterial3D_tv_case")
+
+[node name="Scr" type="CSGBox3D" parent="ZoneTVHall/TVs/TVL1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.08, 0)
+size = Vector3(0.05, 0.8, 0.9)
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="TVR1" type="CSGBox3D" parent="ZoneTVHall/TVs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.85, -8.5)
+size = Vector3(0.8, 1.2, 1.2)
+material = SubResource("StandardMaterial3D_tv_case")
+
+[node name="Scr" type="CSGBox3D" parent="ZoneTVHall/TVs/TVR1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 0.08, 0)
+size = Vector3(0.05, 0.8, 0.9)
+material = SubResource("StandardMaterial3D_door_west")
+
+[node name="TVL2" type="CSGBox3D" parent="ZoneTVHall/TVs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.85, -13)
+size = Vector3(0.8, 1.2, 1.2)
+material = SubResource("StandardMaterial3D_tv_case")
+
+[node name="Scr" type="CSGBox3D" parent="ZoneTVHall/TVs/TVL2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.08, 0)
+size = Vector3(0.05, 0.8, 0.9)
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="TVR2" type="CSGBox3D" parent="ZoneTVHall/TVs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.85, -17.5)
+size = Vector3(0.8, 1.2, 1.2)
+material = SubResource("StandardMaterial3D_tv_case")
+
+[node name="Scr" type="CSGBox3D" parent="ZoneTVHall/TVs/TVR2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 0.08, 0)
+size = Vector3(0.05, 0.8, 0.9)
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="GiantTV" type="CSGBox3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -26.2)
+size = Vector3(3.4, 2.6, 1.2)
+material = SubResource("StandardMaterial3D_tv_case")
+
+[node name="GiantScreen" type="CSGBox3D" parent="ZoneTVHall/GiantTV"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0.62)
+size = Vector3(2.8, 1.9, 0.08)
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="RelicViolet" type="CSGSphere3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -24.2)
+radius = 0.34
+material = SubResource("StandardMaterial3D_door_east")
+
+[node name="VioletRelicArea" type="Area3D" parent="ZoneTVHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -24.2)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZoneTVHall/VioletRelicArea"]
+shape = SubResource("BoxShape3D_relic")
+
+[node name="CryWolfDemon" type="Node3D" parent="ZoneTVHall"]
+transform = Transform3D(-0.88, 0, -0.47, 0, 1, 0, 0.47, 0, -0.88, -1.65, 0, -21.2)
+
+[node name="WolfModel" parent="ZoneTVHall/CryWolfDemon" instance=ExtResource("6_cry_wolf")]
+
+[node name="Nametag3D" parent="ZoneTVHall/CryWolfDemon" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0)
+display_name = "ESSEL?"
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 15.5)
+capture_mouse_on_ready = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

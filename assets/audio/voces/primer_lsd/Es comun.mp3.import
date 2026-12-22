@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://ci7uwhpun8xh1"
+path="res://.godot/imported/Es comun.mp3-a55b5fe9c0e00df75d31d5fdcb6c6355.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/voces/primer_lsd/Es comun.mp3"
+dest_files=["res://.godot/imported/Es comun.mp3-a55b5fe9c0e00df75d31d5fdcb6c6355.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,138 @@
+extends Node3D
+## Acto 1 (Parte 1): Bus nocturno. Suena el timbre del móvil, [E] para sacarlo, leer 3 mensajes y bajar a la calle.
+
+const LAMP_SPEED: float = 20.0
+const LAMP_WRAP_Z: float = 10.0
+const LAMP_LOOP_SPAN: float = 84.0
+const RING_INTERVAL: float = 2.6
+
+enum BusPhase { RINGING, READING, READY_TO_EXIT, TRANSITIONING }
+
+const BUS_MESSAGES: Array[Dictionary] = [
+	{
+		"sender": "Hermanos",
+		"text": "Ya te pagamos el hostal por hoy, no te metas en líos."
+	},
+	{
+		"sender": "Novia ♥",
+		"text": "Avísame apenas llegues con Angela, te amo mucho."
+	},
+	{
+		"sender": "Angela",
+		"text": "Vamos a casa de Aioria Mujer luego, avisa cuando bajes."
+	}
+]
+
+@onready var player: CharacterBody3D = $Player
+@onready var hud: CanvasLayer = $HUD
+@onready var street_lamps: Node3D = $StreetLamps
+
+var _phase: BusPhase = BusPhase.RINGING
+var _ring_timer: float = 0.25
+
+
+func _ready() -> void:
+	GameState.current_act = 1
+	player.set_static_mode(true, true)
+	player.bus_vibration_amplitude = 0.018
+	player.bus_vibration_frequency = 8.0
+
+	hud.menu_requested.connect(func() -> void: GameState.go_to_menu())
+	hud.phone_message_read.connect(_on_phone_message_read)
+	hud.all_phone_messages_read.connect(_on_all_phone_messages_read)
+	hud.action_pressed.connect(_on_contextual_action)
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.start_bus_engine()
+
+	hud.hide_phone()
+	hud.set_objective(
+		"ACTO 1 (Bus): Alguien te escribe... saca tu teléfono.",
+		"Ratón: Mirar alrededor | [E]: Sacar teléfono"
+	)
+	hud.set_subtitle("Bus nocturno", "Tu teléfono está sonando...")
+	hud.show_action_prompt("[E] SACAR TELÉFONO", true)
+
+	await hud.fade_from_black(0.35)
+
+
+func _process(delta: float) -> void:
+	for lamp: Node in street_lamps.get_children():
+		var lamp_node := lamp as Node3D
+		if lamp_node == null:
+			continue
+		lamp_node.position.z += delta * LAMP_SPEED
+		if lamp_node.position.z > LAMP_WRAP_Z:
+			lamp_node.position.z -= LAMP_LOOP_SPAN
+
+	if _phase == BusPhase.RINGING:
+		_ring_timer -= delta
+		if _ring_timer <= 0.0:
+			_ring_timer = RING_INTERVAL
+			var sm: Node = get_node_or_null("/root/SoundManager")
+			if sm != null:
+				sm.play_phone_ring()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact"):
+		_on_contextual_action()
+
+
+func _on_contextual_action() -> void:
+	if _phase == BusPhase.RINGING:
+		_pull_out_phone()
+	elif _phase == BusPhase.READY_TO_EXIT:
+		_exit_to_streets()
+
+
+func _pull_out_phone() -> void:
+	if _phase != BusPhase.RINGING:
+		return
+	_phase = BusPhase.READING
+	hud.hide_action_prompt()
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_beep(760.0, 1040.0)
+
+	hud.set_objective(
+		"ACTO 1 (Bus): Lee los 3 mensajes en tu teléfono.",
+		"Ratón: Mirar alrededor | Clic en los mensajes"
+	)
+	hud.show_phone(BUS_MESSAGES, "22:14", "BAT 24%", true)
+
+	if GameState.permanent_glitch_loop:
+		hud.set_subtitle("SISTEMA", "SEGUNDA OPORTUNIDAD... ES COMÚN...", true)
+	else:
+		hud.set_subtitle("Bus nocturno", "Revisa tus 3 mensajes.")
+
+
+func _on_phone_message_read(_index: int, message: Dictionary) -> void:
+	hud.set_subtitle(str(message.get("sender", "Móvil")), "\"%s\"" % str(message.get("text", "")))
+
+
+func _on_all_phone_messages_read() -> void:
+	await get_tree().create_timer(0.9).timeout
+	if not is_inside_tree():
+		return
+	hud.hide_phone()
+	hud.set_subtitle("Patrick", "\"No tengo muy buen presentimiento de esto...\"")
+	_phase = BusPhase.READY_TO_EXIT
+	hud.set_objective(
+		"ACTO 1 (Bus): Ya llegaste a tu parada.",
+		"Ratón: Mirar alrededor | [E]: Bajar a la calle"
+	)
+	hud.show_action_prompt("[E] BAJAR A LA CALLE →")
+
+
+func _exit_to_streets() -> void:
+	if _phase != BusPhase.READY_TO_EXIT:
+		return
+	_phase = BusPhase.TRANSITIONING
+	hud.hide_action_prompt()
+	await hud.fade_to_black(0.4)
+	if not is_inside_tree():
+		return
+	GameState.go_to_scene(GameState.ACT1_STREETS_SCENE, 1)

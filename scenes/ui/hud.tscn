@@ -1,0 +1,700 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud_script"]
+[ext_resource type="Shader" path="res://shaders/ps1_psychosis.gdshader" id="2_psychosis_shader"]
+[ext_resource type="Texture2D" path="res://assets/sprites/phone_2d.png" id="3_phone_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gatorade.png" id="4_gatorade_tex"]
+[ext_resource type="Script" path="res://scripts/ui/crack_overlay.gd" id="5_crack_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/LSD.png" id="6_lsd_tex"]
+[ext_resource type="PackedScene" path="res://scenes/ui/options_menu.tscn" id="7_options_menu"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_psychosis"]
+shader = ExtResource("2_psychosis_shader")
+shader_parameter/trip_intensity = 0.0
+shader_parameter/crt_strength = 0.35
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_objective"]
+bg_color = Color(0, 0.03, 0.01, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.92)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_meter"]
+bg_color = Color(0, 0.03, 0.01, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.92)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qte_player"]
+bg_color = Color(0, 1, 0.28, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qte_police"]
+bg_color = Color(1, 0.22, 0.28, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_subtitle"]
+bg_color = Color(0, 0.02, 0.01, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.92)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_phone"]
+bg_color = Color(0, 0.03, 0.01, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 1, 0.28, 0.65)
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud_script")
+
+[node name="PsychosisOverlay" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_psychosis")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GlitchTextLayer" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CrackOverlay" type="Control" parent="."]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_crack_script")
+
+[node name="HandsLayer" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HandsAspect" type="AspectRatioContainer" parent="HandsLayer"]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.25
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 12.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+ratio = 1.542
+stretch_mode = 2
+alignment_vertical = 2
+
+[node name="HandsTexture" type="TextureRect" parent="HandsLayer/HandsAspect"]
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TopBar" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 110.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="BossPanel" type="PanelContainer" parent="TopBar"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -210.0
+offset_top = 16.0
+offset_right = 210.0
+offset_bottom = 94.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_meter")
+
+[node name="Margin" type="MarginContainer" parent="TopBar/BossPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="VBox" type="VBoxContainer" parent="TopBar/BossPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="BossHpLabel" type="Label" parent="TopBar/BossPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.38, 1)
+theme_override_font_sizes/font_size = 13
+text = "ESSEL: 100%"
+
+[node name="BossHpBar" type="ProgressBar" parent="TopBar/BossPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_qte_police")
+value = 100.0
+show_percentage = false
+
+[node name="PlayerHpLabel" type="Label" parent="TopBar/BossPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 12
+text = "PATRICK: 6 / 6"
+
+[node name="PlayerHpBar" type="ProgressBar" parent="TopBar/BossPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_qte_player")
+max_value = 6.0
+value = 6.0
+show_percentage = false
+
+[node name="OptionsButton" type="Button" parent="TopBar"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -256.0
+offset_top = 16.0
+offset_right = -136.0
+offset_bottom = 52.0
+grow_horizontal = 0
+text = "OPCIONES"
+
+[node name="MenuButton" type="Button" parent="TopBar"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -126.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 52.0
+grow_horizontal = 0
+text = "MENÚ"
+
+[node name="ItemBadge" type="PanelContainer" parent="."]
+visible = false
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 186.0
+offset_bottom = 108.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_objective")
+
+[node name="Margin" type="MarginContainer" parent="ItemBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="HBox" type="HBoxContainer" parent="ItemBadge/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="GatoradeSprite" type="TextureRect" parent="ItemBadge/Margin/HBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(30, 74)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_gatorade_tex")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemLabel" type="Label" parent="ItemBadge/Margin/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "Gatorade"
+
+[node name="DosePopup" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -132.0
+offset_top = -105.0
+offset_right = 132.0
+offset_bottom = 85.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_objective")
+
+[node name="Margin" type="MarginContainer" parent="DosePopup"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="DosePopup/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="DoseSprite" type="TextureRect" parent="DosePopup/Margin/VBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(240, 136)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("6_lsd_tex")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DoseLabel" type="Label" parent="DosePopup/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 15
+text = "CUADRO DE LSD"
+horizontal_alignment = 1
+
+[node name="CenterMeter" type="PanelContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -210.0
+offset_top = 104.0
+offset_right = 210.0
+offset_bottom = 188.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_meter")
+
+[node name="Margin" type="MarginContainer" parent="CenterMeter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="CenterMeter/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="MeterTitleLabel" type="Label" parent="CenterMeter/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 15
+text = "MEDIDOR"
+horizontal_alignment = 1
+
+[node name="BalanceTrack" type="ColorRect" parent="CenterMeter/Margin/VBox"]
+custom_minimum_size = Vector2(360, 20)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.02, 0.05, 0.02, 1)
+
+[node name="SafeZone" type="ColorRect" parent="CenterMeter/Margin/VBox/BalanceTrack"]
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -72.0
+offset_right = 72.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 1, 0.28, 0.3)
+
+[node name="BalanceNeedle" type="ColorRect" parent="CenterMeter/Margin/VBox/BalanceTrack"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 175.0
+offset_right = 185.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="QtePlayerBar" type="ProgressBar" parent="CenterMeter/Margin/VBox"]
+visible = false
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_qte_player")
+show_percentage = false
+
+[node name="QtePoliceBox" type="VBoxContainer" parent="CenterMeter/Margin/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="QtePoliceLabel" type="Label" parent="CenterMeter/Margin/VBox/QtePoliceBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.38, 1)
+theme_override_font_sizes/font_size = 13
+text = "ANGELA LLAMANDO A LA POLICÍA: 0%"
+horizontal_alignment = 1
+
+[node name="QtePoliceBar" type="ProgressBar" parent="CenterMeter/Margin/VBox/QtePoliceBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_qte_police")
+show_percentage = false
+
+[node name="ActionButton" type="Button" parent="."]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -170.0
+offset_right = 190.0
+offset_bottom = -124.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 16
+text = "[E] ACCIÓN"
+
+[node name="SubtitlePanel" type="PanelContainer" parent="."]
+anchors_preset = -1
+anchor_left = 0.17
+anchor_top = 1.0
+anchor_right = 0.83
+anchor_bottom = 1.0
+offset_top = -106.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_subtitle")
+
+[node name="Margin" type="MarginContainer" parent="SubtitlePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="SubtitleLabel" type="RichTextLabel" parent="SubtitlePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 20
+theme_override_font_sizes/bold_font_size = 20
+bbcode_enabled = true
+text = "[center]Subtítulo[/center]"
+fit_content = true
+scroll_active = false
+
+[node name="PhonePanel" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = -1
+anchor_left = 0.56
+anchor_top = 0.1
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="PhoneAspect" type="AspectRatioContainer" parent="PhonePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+ratio = 0.8333
+stretch_mode = 2
+alignment_horizontal = 2
+alignment_vertical = 2
+
+[node name="PhoneFrame" type="Control" parent="PhonePanel/PhoneAspect"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PhoneArtwork" type="TextureRect" parent="PhonePanel/PhoneAspect/PhoneFrame"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_phone_tex")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ScreenContainer" type="PanelContainer" parent="PhonePanel/PhoneAspect/PhoneFrame"]
+layout_mode = 1
+anchor_left = 0.246
+anchor_top = 0.125
+anchor_right = 0.606
+anchor_bottom = 0.712
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_phone")
+
+[node name="Margin" type="MarginContainer" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="StatusBar" type="HBoxContainer" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox"]
+layout_mode = 2
+
+[node name="PhoneNetLabel" type="Label" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox/StatusBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 10
+text = "3G"
+
+[node name="PhoneTimeLabel" type="Label" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox/StatusBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 10
+text = "22:14"
+horizontal_alignment = 1
+
+[node name="PhoneBatLabel" type="Label" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox/StatusBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 10
+text = "24%"
+horizontal_alignment = 2
+
+[node name="HSeparator" type="HSeparator" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox"]
+layout_mode = 2
+
+[node name="PhoneHeadingLabel" type="Label" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Mensajes"
+
+[node name="Scroll" type="ScrollContainer" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="PhoneList" type="VBoxContainer" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="PhoneFooter" type="VBoxContainer" parent="PhonePanel/PhoneAspect/PhoneFrame/ScreenContainer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="DamageFlash" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.08, 0.14, 0)
+
+[node name="Reticle" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.65)
+
+[node name="BodyToastLabel" type="Label" parent="."]
+visible = false
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -148.0
+offset_right = 260.0
+offset_bottom = -126.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 13
+text = "Vendado"
+
+[node name="AnatomyPanel" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_top = -122.0
+offset_right = 198.0
+offset_bottom = -14.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_meter")
+
+[node name="Margin" type="MarginContainer" parent="AnatomyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 7
+
+[node name="TopRow" type="HBoxContainer" parent="AnatomyPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Paperdoll" type="Control" parent="AnatomyPanel/Margin/TopRow"]
+custom_minimum_size = Vector2(54, 88)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LimbHead" type="ColorRect" parent="AnatomyPanel/Margin/TopRow/Paperdoll"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 2.0
+offset_right = 36.0
+offset_bottom = 18.0
+mouse_filter = 2
+color = Color(0, 1, 0.28, 1)
+
+[node name="LimbTorso" type="ColorRect" parent="AnatomyPanel/Margin/TopRow/Paperdoll"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 20.0
+offset_right = 38.0
+offset_bottom = 48.0
+mouse_filter = 2
+color = Color(0, 1, 0.28, 1)
+
+[node name="LimbArmL" type="ColorRect" parent="AnatomyPanel/Margin/TopRow/Paperdoll"]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 20.0
+offset_right = 14.0
+offset_bottom = 46.0
+mouse_filter = 2
+color = Color(0, 1, 0.28, 1)
+
+[node name="LimbArmR" type="ColorRect" parent="AnatomyPanel/Margin/TopRow/Paperdoll"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 20.0
+offset_right = 48.0
+offset_bottom = 46.0
+mouse_filter = 2
+color = Color(0, 1, 0.28, 1)
+
+[node name="LimbLegL" type="ColorRect" parent="AnatomyPanel/Margin/TopRow/Paperdoll"]
+layout_mode = 0
+offset_left = 17.0
+offset_top = 50.0
+offset_right = 26.0
+offset_bottom = 84.0
+mouse_filter = 2
+color = Color(0, 1, 0.28, 1)
+
+[node name="LimbLegR" type="ColorRect" parent="AnatomyPanel/Margin/TopRow/Paperdoll"]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 50.0
+offset_right = 37.0
+offset_bottom = 84.0
+mouse_filter = 2
+color = Color(0, 1, 0.28, 1)
+
+[node name="VitalsCol" type="VBoxContainer" parent="AnatomyPanel/Margin/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="StatusSummaryLabel" type="Label" parent="AnatomyPanel/Margin/TopRow/VitalsCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.38, 1)
+theme_override_font_sizes/font_size = 12
+text = "ESTABLE"
+
+[node name="StaminaBar" type="ProgressBar" parent="AnatomyPanel/Margin/TopRow/VitalsCol"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_qte_player")
+value = 100.0
+show_percentage = false
+
+[node name="HealHintLabel" type="Label" parent="AnatomyPanel/Margin/TopRow/VitalsCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.65, 1)
+theme_override_font_sizes/font_size = 11
+text = "[F] Curar (4)"
+
+[node name="TargetButton" type="Button" parent="AnatomyPanel/Margin/TopRow/VitalsCol"]
+visible = false
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "[TAB] TORSO"
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="OptionsMenu" parent="." instance=ExtResource("7_options_menu")]

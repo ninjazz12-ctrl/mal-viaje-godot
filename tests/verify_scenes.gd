@@ -1,0 +1,425 @@
+extends SceneTree
+## Verificación headless de escenas, scripts tipados, SoundManager, HUD, Player, GameState y Acto 1.
+
+
+func _initialize() -> void:
+	call_deferred("_run_all")
+
+
+func _run_all() -> void:
+	await process_frame
+	print("=== INICIANDO VERIFICACIÓN MAL VIAJE ===")
+	_test_game_state()
+	_test_body_system()
+	_test_sound_manager()
+	_test_pixel_overlay()
+	_test_scenes_instantiate()
+	await _test_hud_and_player_behavior()
+	await _test_act1_flow()
+	print("=== VERIFICACIÓN COMPLETA: OK ===")
+	quit(0)
+
+
+func _test_game_state() -> void:
+	var gs: Node = root.get_node_or_null("GameState")
+	assert(gs != null, "Autoload GameState debe existir en /root")
+	assert(gs.current_act == 0)
+	gs.trip_intensity = 1.8
+	assert(is_equal_approx(gs.trip_intensity, 1.0), "trip_intensity debe acotarse a [0, 1]")
+	gs.room_loop_count = -3
+	assert(gs.room_loop_count == 1, "room_loop_count debe ser >= 1")
+	gs.room_loop_count = 9
+	assert(gs.room_loop_count == 4, "room_loop_count debe acotarse a MAX_ROOM_LOOPS")
+	gs.boss_player_hp = -2
+	assert(gs.boss_player_hp == 0, "boss_player_hp debe acotarse a >= 0")
+
+	var backup := ConfigFile.new()
+	var had_backup: bool = backup.load(gs.ENDINGS_SAVE_PATH) == OK
+	gs.unlock_ending(3)
+	assert(gs.is_ending_unlocked(3), "Final 3 debe marcarse como desbloqueado")
+
+	var gs_reload: Node = (load("res://scripts/game_state.gd") as GDScript).new()
+	gs_reload.load_endings()
+	assert(gs_reload.is_ending_unlocked(3), "Final 3 debe persistir en user://endings.cfg")
+	gs_reload.free()
+
+	if had_backup:
+		backup.save(gs.ENDINGS_SAVE_PATH)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.ENDINGS_SAVE_PATH))
+	gs.reset_run_state()
+	print("[OK] GameState y persistencia user://endings.cfg")
+
+
+func _test_body_system() -> void:
+	var gs: Node = root.get_node("GameState")
+	gs.reset_run_state()
+	var b: BodySystem = gs.body
+	assert(b != null, "GameState debe instanciar BodySystem")
+	assert(is_equal_approx(b.blood, 100.0) and b.bandages == 2 and b.splints == 1 and b.painkillers == 1)
+
+	b.apply_trauma(BodySystem.Limb.LEFT_LEG, 52.0, 2.5, 1.0, 35.0)
+	assert(b.is_limb_fractured(BodySystem.Limb.LEFT_LEG), "Trauma fuerte en pierna debe causar fractura")
+	assert(b.is_limb_bleeding(BodySystem.Limb.LEFT_LEG), "Debe registrar sangrado activo")
+	assert(b.get_move_speed_multiplier() < 0.7, "Pierna fracturada debe ralentizar movimiento")
+
+	var res_band: Dictionary = b.use_bandage()
+	assert(bool(res_band["ok"]) and b.bandages == 1 and not b.is_limb_bleeding(BodySystem.Limb.LEFT_LEG), "Venda debe frenar sangrado")
+	var res_splint: Dictionary = b.use_splint()
+	assert(bool(res_splint["ok"]) and b.splints == 0 and b.is_limb_splinted(BodySystem.Limb.LEFT_LEG), "Férula debe entablillar pierna")
+	assert(b.get_move_speed_multiplier() > 0.7, "Férula debe recuperar movilidad")
+	var res_pk: Dictionary = b.use_painkiller()
+	assert(bool(res_pk["ok"]) and b.painkillers == 0 and b.pain < 20.0, "Calmante debe bajar dolor")
+
+	gs.has_gatorade = true
+	b.spend_stamina(60.0)
+	var res_gat: Dictionary = b.use_gatorade(gs)
+	assert(bool(res_gat["ok"]) and not gs.has_gatorade and b.stamina > 80.0, "Gatorade debe restaurar estamina")
+	assert(b.cycle_target_zone() == BodySystem.TargetZone.ARMS, "cycle_target_zone debe rotar zonas")
+	b.reset_body()
+	assert(b.is_healthy(), "Cuerpo reseteado debe estar sano")
+	b.apply_trauma(BodySystem.Limb.RIGHT_ARM, 20.0, 2.0, 0.0, 15.0)
+	assert(not b.is_healthy() and bool(b.smart_heal(gs)["ok"]) and b.bandages == 1, "smart_heal debe curar la herida más urgente con una tecla")
+	gs.reset_run_state()
+	print("[OK] BodySystem anatómico (fracturas, sangrado, vendas, férulas, Gatorade y zonas) verificado")
+
+
+func _test_sound_manager() -> void:
+	var sm: Node = root.get_node_or_null("SoundManager")
+	assert(sm != null, "Autoload SoundManager debe existir en /root")
+	sm.start_bus_engine()
+	sm.start_street_ambient()
+	sm.start_backrooms_buzz(0.35)
+	sm.start_police_siren()
+	sm.start_hospital_ekg()
+	sm.play_beep()
+	sm.play_step()
+	sm.play_hurt()
+	sm.play_phone_ring()
+	sm.play_glass_shatter()
+	for v_path: String in [
+		"res://assets/audio/voces/primer_lsd/dos.mp3",
+		"res://assets/audio/voces/primer_lsd/tres.mp3",
+		"res://assets/audio/voces/primer_lsd/Es comun.mp3",
+		"res://assets/audio/voces/primer_lsd/segunda oportunidad.mp3",
+		"res://assets/audio/voces/segundo_lsd/segundo_lsd.mp3"
+	]:
+		var s := load(v_path) as AudioStream
+		assert(s != null, "Debe cargar audio: %s" % v_path)
+		print("  Voz cargada: %s (%.2fs)" % [v_path.get_file(), s.get_length()])
+	sm.set_voice_distortion(0.6, 1.5)
+	assert(AudioServer.get_bus_index(&"Voice") != -1, "Debe existir el bus de audio Voice")
+	sm.set_voice_distortion(0.0)
+	var demon_stream := load("res://assets/audio/demon voice/demon_voice.wav") as AudioStream
+	assert(demon_stream != null, "Debe cargar demon_voice.wav")
+	print("  Voz demonio cargada: demon_voice.wav (%.2fs)" % demon_stream.get_length())
+	assert(AudioServer.get_bus_index(&"DemonVoice") != -1, "Debe existir el bus de audio DemonVoice")
+	sm.start_demon_voice_loop(demon_stream, -2.0)
+	sm.set_demon_voice_proximity(0.8)
+	sm.stop_demon_voice()
+	assert(sm.toggle_mute() == true)
+	assert(sm.toggle_mute() == false)
+	sm.stop_loops()
+	print("[OK] SoundManager procedural")
+
+
+func _test_pixel_overlay() -> void:
+	var po: CanvasLayer = root.get_node_or_null("PixelOverlay") as CanvasLayer
+	assert(po != null, "Autoload PixelOverlay debe existir en /root")
+	assert(po.layer == 8, "PixelOverlay debe quedar por debajo del texto del HUD (layer 10)")
+	var rect: ColorRect = po.get_node_or_null("PixelRect") as ColorRect
+	assert(rect != null and rect.mouse_filter == Control.MOUSE_FILTER_IGNORE, "PixelRect no debe bloquear clics")
+	var mat := rect.material as ShaderMaterial
+	assert(mat != null and mat.shader != null, "PixelRect debe tener ShaderMaterial válido")
+	print("[OK] PixelOverlay global verificado (layer=%d, target_vertical_res=%s)" % [po.layer, str(mat.get_shader_parameter("target_vertical_res"))])
+
+	var gs: Node = root.get_node("GameState")
+	var had_cfg: bool = FileAccess.file_exists(gs.SETTINGS_SAVE_PATH)
+	var prev_cfg := ConfigFile.new()
+	if had_cfg:
+		prev_cfg.load(gs.SETTINGS_SAVE_PATH)
+	var prev_px: bool = gs.pixel_enabled
+	var prev_px_idx: int = gs.pixel_res_index
+	gs.pixel_enabled = false
+	gs.pixel_res_index = 2
+	gs.apply_settings(false)
+	assert(mat.get_shader_parameter("enabled") == false, "Options/GameState debe poder desactivar pixelado")
+	assert(is_equal_approx(float(mat.get_shader_parameter("target_vertical_res")), 360.0), "Nivel pixelado debe actualizar shader")
+	gs.pixel_enabled = prev_px
+	gs.pixel_res_index = prev_px_idx
+	gs.apply_settings(false)
+	if had_cfg:
+		prev_cfg.save(gs.SETTINGS_SAVE_PATH)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.SETTINGS_SAVE_PATH))
+
+
+func _test_scenes_instantiate() -> void:
+	var scene_paths: Array[String] = [
+		"res://scenes/ui/hud.tscn",
+		"res://scenes/ui/options_menu.tscn",
+		"res://scenes/ui/pixel_overlay.tscn",
+		"res://scenes/ui/nametag_3d.tscn",
+		"res://scenes/player/player.tscn",
+		"res://scenes/main_menu.tscn",
+		"res://scenes/acts/act1_bus.tscn",
+		"res://scenes/acts/act1_streets.tscn",
+		"res://scenes/acts/act2_house.tscn",
+		"res://scenes/acts/act3_room.tscn",
+		"res://scenes/acts/act4_backrooms.tscn",
+		"res://scenes/acts/act4_eyes_room.tscn",
+		"res://scenes/acts/act5_boss.tscn",
+		"res://scenes/acts/act6_hospital.tscn",
+		"res://scenes/acts/act7_doom_streets.tscn"
+	]
+	for path: String in scene_paths:
+		var packed := load(path) as PackedScene
+		assert(packed != null, "Fallo al cargar escena: %s" % path)
+		var inst := packed.instantiate()
+		assert(inst != null, "Fallo al instanciar escena: %s" % path)
+		inst.free()
+		print("[OK] Escena válida: %s" % path)
+
+
+func _test_hud_and_player_behavior() -> void:
+	var hud: CanvasLayer = (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate()
+	root.add_child(hud)
+	await process_frame
+
+	assert(hud.get_node_or_null("TopBar/ObjectivePanel") == null, "ObjectivePanel debe haberse quitado del HUD")
+	assert(hud.get_node_or_null("TopBar/AudioButton") == null, "AudioButton debe haberse quitado del HUD")
+	assert(hud.options_button != null and hud.options_menu != null, "HUD debe incluir OptionsButton y OptionsMenu")
+	assert(hud.anatomy_panel != null and not hud.anatomy_panel.visible, "AnatomyPanel debe ocultarse automáticamente cuando está sano o sin simulación")
+	var gs_hud: Node = root.get_node("GameState")
+	gs_hud.body.simulation_active = true
+	gs_hud.body.apply_trauma(BodySystem.Limb.TORSO, 25.0, 2.0, 0.0, 25.0)
+	assert(hud.anatomy_panel.visible, "AnatomyPanel debe aparecer al recibir daño o sangrado")
+	gs_hud.reset_run_state()
+	gs_hud.body.simulation_active = false
+	hud.set_subtitle("Patrick", "Prueba de subtítulo", false)
+	assert(hud.subtitle_panel.visible, "SubtitlePanel debe ser visible")
+	hud.show_balance_meter()
+	hud.update_balance_meter(0.5)
+	assert(hud.center_meter.visible and hud.balance_track.visible, "Medidor de equilibrio debe mostrarse")
+	hud.show_qte_meter("QTE", true)
+	hud.update_qte_meter(45.0, 30.0)
+	assert(hud.qte_player_bar.visible and hud.qte_police_bar.visible, "Barras QTE deben mostrarse")
+	hud.set_boss_hud(true, 60.0, 100.0, 4, 6)
+	assert(hud.boss_panel.visible and int(hud.boss_hp_bar.value) == 60 and int(hud.player_hp_bar.value) == 4, "Panel de Boss debe mostrar vida de ESSEL y Patrick")
+	hud.set_boss_hud(false)
+	hud.set_phone_corrupted(true)
+	hud.set_screen_cracks(0.85)
+	assert(is_equal_approx(hud.crack_overlay.modulate.a, 0.85), "CrackOverlay debe reflejar opacidad")
+	for h_mode: String in ["walk", "gatorade", "pizzas_3", "pizzas_2", "phone", "alucinando", "pelea_1", "pelea_2"]:
+		hud.set_hands_mode(h_mode)
+		assert(hud.hands_layer.visible and hud.hands_texture.texture != null, "Debe cargar sprite de manos: %s" % h_mode)
+	hud.set_hands_mode("none")
+	hud.spawn_glitch_text("TODO ES IA", Color("#00ff7f"))
+
+	var all_read_flag: Array[bool] = [false]
+	hud.all_phone_messages_read.connect(func() -> void: all_read_flag[0] = true)
+	hud.show_phone([
+		{"sender": "Hermanos", "text": "Msg 1"},
+		{"sender": "Novia", "text": "Msg 2"},
+		{"sender": "Angela", "text": "Msg 3"}
+	])
+	assert(hud.phone_list.get_child_count() == 3, "Debe renderizar 3 tarjetas de mensaje")
+	for i: int in 3:
+		hud._on_phone_card_clicked(i)
+	assert(all_read_flag[0], "Debe emitir all_phone_messages_read al leer los 3 mensajes")
+
+	var player: CharacterBody3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	root.add_child(player)
+	await process_frame
+	player.set_static_mode(true, true)
+	assert(player.static_mode and player.collision_shape.disabled, "Modo estático debe desactivar colisión")
+	player.set_static_mode(false)
+	assert(not player.static_mode and not player.collision_shape.disabled, "Modo FPS debe reactivar colisión")
+	assert(player.get_hand_anchor() != null, "HandAnchor debe existir")
+
+	player.queue_free()
+	hud.queue_free()
+	await process_frame
+	print("[OK] HUD y Player verificados")
+
+
+func _test_act1_flow() -> void:
+	var bus: Node3D = (load("res://scenes/acts/act1_bus.tscn") as PackedScene).instantiate()
+	root.add_child(bus)
+	await process_frame
+	assert(bus.player.static_mode, "En el bus Player debe estar en modo estático")
+	assert(not bus.hud.phone_panel.visible, "En el bus el teléfono empieza guardado hasta pulsar E")
+	bus._pull_out_phone()
+	assert(bus.hud.phone_panel.visible, "Al sacar el teléfono debe mostrarse en el HUD")
+	bus.queue_free()
+	await process_frame
+
+	var streets: Node3D = (load("res://scenes/acts/act1_streets.tscn") as PackedScene).instantiate()
+	root.add_child(streets)
+	await process_frame
+	assert(not streets.player.static_mode and streets.player.head_bob_enabled, "En las calles Player debe caminar con head-bobbing")
+	assert(streets.get_node_or_null("StreetGeometry/EnviroGranVia") != null, "Acto 1 Calles debe cargar EnviroGranVia")
+	streets._collect_gatorade()
+	assert(root.get_node("GameState").has_gatorade, "Gatorade debe quedar registrado en GameState")
+	assert(streets.hud.item_badge.visible, "El sprite del Gatorade debe mostrarse en el HUD al recogerlo")
+	streets._collect_pizzas()
+	assert(root.get_node("GameState").pizzas_carried == 3, "Deben recogerse 3 pizzas")
+	assert(not streets.player.strafe_enabled, "Strafe se desactiva para equilibrar pizzas con A/D")
+	streets._collect_medkit()
+	assert(root.get_node("GameState").body.bandages == 3, "Botiquín en calles debe sumar insumos")
+	streets._drop_top_pizza()
+	assert(root.get_node("GameState").pizzas_carried == 2, "Al caer una pizza deben quedar 2")
+	assert(streets.fallen_pizza.visible, "La pizza caída debe aparecer en la calle")
+	assert(streets.player.strafe_enabled, "Strafe debe reactivarse tras caer la pizza")
+	streets.queue_free()
+	await process_frame
+
+	var house: Node3D = (load("res://scenes/acts/act2_house.tscn") as PackedScene).instantiate()
+	root.add_child(house)
+	await process_frame
+	assert(house.player.static_mode, "En Acto 2 Player debe iniciar en modo estático")
+	assert(house.get_node("AngelaVisual/Nametag3D").display_name == "Angela", "Debe mostrar nametag de Angela")
+	assert(house.get_node("AioriaVisual/Nametag3D").display_name == "Aioria Mujer", "Debe mostrar nametag de Aioria Mujer")
+	house._take_first_dose()
+	assert(not house.lsd_tab_1.visible and house.hud.dose_popup.visible, "Debe mostrarse sprite de LSD al tomar 1ra dosis")
+	house._start_psychosis_phone()
+	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible, "La psicosis debe abrir el teléfono corrupto")
+	house._throw_phone_at_wall()
+	assert(not house.hud.phone_panel.visible and house.phone_3d.visible, "Al lanzar teléfono debe ocultarse UI y volar Phone3D")
+	house._start_npc_fight()
+	assert(house.hud.hands_layer.visible, "En la pelea deben verse los puños")
+	for p: int in 5:
+		house._punch_npc()
+	assert(not house.hud.hands_layer.visible, "Tras el último golpe se pone todo negro y oculta las manos")
+	house.queue_free()
+	await process_frame
+
+	var room3: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
+	root.add_child(room3)
+	await process_frame
+	assert(room3.semi_demon.visible and room3.door_node.visible, "Al despertar debe haber semi-demonio y puerta")
+	assert(room3.semi_demon.get_node_or_null("ZombieModel") != null, "Acto 3 SemiDemon debe usar ZombieModel")
+	assert(room3.room_props.get_node_or_null("CuartoOscuroProps") != null, "Acto 3 RoomProps debe usar CuartoOscuroProps")
+	var zombie_ap := room3.semi_demon.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	assert(zombie_ap != null and zombie_ap.is_playing(), "ZombieModel debe reproducir su animación al iniciar Acto 3")
+	room3._enter_empty_room()
+	await room3.get_tree().create_timer(0.35).timeout
+	assert(not room3.semi_demon.visible and not room3.door_node.visible and not room3.room_props.visible, "El otro cuarto debe quedar vacío con solo 4 paredes")
+	room3.queue_free()
+
+	var room3_go: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
+	root.add_child(room3_go)
+	await process_frame
+	room3_go._trigger_caught_game_over()
+	await room3_go.get_tree().create_timer(0.65).timeout
+	assert(not room3_go.room_shell.visible and is_zero_approx(room3_go.hud.fade_overlay.modulate.a), "Game Over debe dejar fondo negro con UI visible")
+	room3_go.queue_free()
+
+	var backrooms: Node3D = (load("res://scenes/acts/act4_backrooms.tscn") as PackedScene).instantiate()
+	root.add_child(backrooms)
+	await process_frame
+	assert(not backrooms.shadow_entity.visible, "En Acto 4 ShadowEntity empieza oculta hasta avanzar por los pasillos")
+	assert(backrooms.backrooms_shell.get_node_or_null("EnviroBackrooms") != null, "Acto 4 Backrooms debe usar EnviroBackrooms")
+	assert(backrooms.shadow_entity.get_node_or_null("DemonModel") != null, "Acto 4 ShadowEntity debe usar DemonModel")
+	assert(backrooms._flashback_paths.size() == 61, "Debe descubrir los 61 flashbacks en assets/flashbacks (hay %d)" % backrooms._flashback_paths.size())
+	assert(backrooms.flashback_layer.layer > backrooms.hud.layer, "FlashbackLayer debe renderizarse por encima del HUD")
+	assert(not backrooms.hud.auto_glitch_text_enabled and not backrooms.hud.subtitle_panel.visible, "Backrooms no debe mostrar texto ni subtítulos")
+	backrooms._queue_flashback_burst(1, 0.55, 0.55, 0.7)
+	backrooms._update_flashbacks(0.016)
+	assert(backrooms.flashback_layer.visible and backrooms.flashback_image.texture != null, "Al disparar ráfaga debe mostrarse el flashback en Backrooms")
+	backrooms._start_final_chase()
+	assert(backrooms.shadow_entity.visible, "La persecución final de los Backrooms debe activar ShadowEntity")
+	backrooms.queue_free()
+
+	var eyes_room: Node3D = (load("res://scenes/acts/act4_eyes_room.tscn") as PackedScene).instantiate()
+	root.add_child(eyes_room)
+	await process_frame
+	assert(eyes_room._eyes.size() == 25 and eyes_room._sea_eyes.size() == 4, "Cuarto de Ojos debe instanciar los 25 ojos del Nexo y 4 del Muelle")
+	assert(eyes_room.get_node_or_null("ZonePier/FacelessFigure/CageSpiderModel") != null, "Muelle de Acto 4 debe incluir CageSpiderModel")
+	assert(eyes_room.get_node_or_null("ZoneTVHall/CryWolfDemon/WolfModel") != null, "Pasillo TV de Acto 4 debe incluir CryWolfDemon")
+	eyes_room.player.global_position = Vector3(120.0, 0.1, -24.2)
+	eyes_room._switch_zone("east", Vector3(120.0, 0.1, -23.0), 0.0)
+	await eyes_room.get_tree().create_timer(0.8).timeout
+	var start_eyes_n: int = eyes_room._eyes.size()
+	var start_hall_n: int = eyes_room._hall_eyes.size()
+	eyes_room._collect_zone_relic("west")
+	eyes_room._collect_zone_relic("east")
+	assert(eyes_room._got_green_seal and eyes_room._got_violet_seal, "Sellos de las dos zonas Yume Nikki deben desbloquearse")
+	assert(eyes_room._wolf_aggro and eyes_room._eyes_chasing, "Al coger el coso púrpura ESSEL? y los ojos deben activarse en persecución")
+	eyes_room._process(0.1)
+	eyes_room._switch_zone("nexus", Vector3(0.0, 0.1, 8.0), 0.0)
+	await eyes_room.get_tree().create_timer(0.85).timeout
+	eyes_room._update_eye_multiplication(1.2)
+	eyes_room._process(0.05)
+	assert(eyes_room._eyes.size() > start_eyes_n and eyes_room._hall_eyes.size() > start_hall_n, "Los ojos deben multiplicarse al perseguir")
+	eyes_room.queue_free()
+
+	var boss: Node3D = (load("res://scenes/acts/act5_boss.tscn") as PackedScene).instantiate()
+	root.add_child(boss)
+	await process_frame
+	assert(boss.hud.boss_panel.visible and is_equal_approx(root.get_node("GameState").boss_hp, 100.0), "Acto 5 debe iniciar BossPanel con ESSEL al 100%")
+	boss.boss_node.global_position = boss.player.global_position + Vector3(0.0, 0.0, -2.0)
+	root.get_node("GameState").body.set_target_zone(BodySystem.TargetZone.LEGS)
+	boss._on_attack_input()
+	assert(root.get_node("GameState").boss_hp < 100.0 and boss._essel_legs_hp < 100.0, "Golpear piernas de ESSEL debe dañar su movilidad")
+	boss._punch_cooldown = 0.0
+	boss.boss_node.global_position = boss.player.global_position + Vector3(0.0, 0.0, -2.0)
+	root.get_node("GameState").body.set_target_zone(BodySystem.TargetZone.ARMS)
+	boss._on_attack_input()
+	assert(boss._essel_arms_hp < 100.0, "Golpear brazos de ESSEL debe dañar sus brazos")
+	boss._spawn_orb(boss.player.global_position)
+	boss._orbs[0]["node"].global_position = boss.player.global_position + Vector3(0.0, 1.3, -1.0)
+	boss._shove_cooldown = 0.0
+	boss._handle_shove_or_dash()
+	assert(bool(boss._orbs[0].get("reflected", false)), "Empujar cerca de un orbe debe reflejarlo hacia ESSEL")
+	boss._start_qte_grab()
+	assert(boss.hud.qte_player_bar.visible, "Al llegar a la fase QTE debe mostrarse el forcejeo")
+	boss._resolve_qte(true)
+	assert(not boss.hud.center_meter.visible, "Al ganar el QTE debe continuar el combate")
+	boss.queue_free()
+
+	var gs: Node = root.get_node("GameState")
+	var had_backup: bool = FileAccess.file_exists(gs.ENDINGS_SAVE_PATH)
+	var prev_cfg := ConfigFile.new()
+	if had_backup:
+		prev_cfg.load(gs.ENDINGS_SAVE_PATH)
+	var prev_end2: bool = gs.is_ending_unlocked(2)
+
+	var hospital: Node3D = (load("res://scenes/acts/act6_hospital.tscn") as PackedScene).instantiate()
+	root.add_child(hospital)
+	await process_frame
+	assert(hospital.player.static_mode and not hospital.finale_layer.visible, "Acto 6 debe iniciar postrado mirando el cuarto del hospital")
+	hospital._stage = hospital.HospitalStage.PHONE_PROMPT
+	hospital._open_hospital_phone()
+	assert(hospital.hud.phone_panel.visible and hospital.hud.phone_list.get_child_count() == 3, "En el hospital debe abrir el teléfono roto con 3 mensajes")
+	hospital._show_finale_card()
+	assert(hospital.finale_layer.visible and gs.is_ending_unlocked(2) and hospital.btn_doom != null, "El desenlace del hospital debe desbloquear el Final 2 e incluir salida DOOM")
+	hospital.queue_free()
+
+	var doom: Node3D = (load("res://scenes/acts/act7_doom_streets.tscn") as PackedScene).instantiate()
+	root.add_child(doom)
+	await process_frame
+	assert(doom._demons.size() == 8 and not doom.victory_layer.visible, "Acto 7 DOOM debe instanciar 8 demonios y ocultar victoria al inicio")
+	var first_demon: Node3D = doom._demons[0]["node"]
+	doom.player.look_at(Vector3(first_demon.global_position.x, doom.player.global_position.y, first_demon.global_position.z), Vector3.UP)
+	doom.player.camera.rotation.x = -0.04
+	var hp_before: float = float(doom._demons[0]["hp"])
+	var ammo_before: int = doom._ammo
+	doom._fire_weapon()
+	assert(doom._ammo == ammo_before - 1 and float(doom._demons[0]["hp"]) < hp_before, "Disparar al frente debe gastar cartucho e impactar al demonio")
+	doom._on_belongings_entered(doom.player)
+	doom._collect_belongings()
+	assert(doom.victory_layer.visible and gs.is_ending_unlocked(3), "Recoger pertenencias en la casa de Aioria Mujer debe completar Acto 7")
+	doom.queue_free()
+
+	gs._unlocked_endings[2] = prev_end2
+	if had_backup:
+		prev_cfg.save(gs.ENDINGS_SAVE_PATH)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.ENDINGS_SAVE_PATH))
+
+	root.get_node("SoundManager").stop_loops()
+	root.get_node("GameState").reset_run_state()
+	await process_frame
+	await process_frame
+	print("[OK] Flujo Acto 1, Acto 2, Acto 3, Acto 4 (Backrooms + Ojos), Acto 5 (Jefe ESSEL) y Acto 6 (Hospital) verificados")

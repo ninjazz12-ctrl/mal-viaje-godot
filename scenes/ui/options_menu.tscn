@@ -1,0 +1,202 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/options_menu.gd" id="1_options_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_scrim"]
+bg_color = Color(0, 0, 0, 0.78)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_box"]
+bg_color = Color(0, 0.03, 0.01, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 1, 0.28, 1)
+
+[node name="OptionsMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 30
+visible = false
+script = ExtResource("1_options_script")
+
+[node name="Scrim" type="Panel" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_scrim")
+
+[node name="CenterBox" type="PanelContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -310.0
+offset_top = -235.0
+offset_right = 310.0
+offset_bottom = 235.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_box")
+
+[node name="Margin" type="MarginContainer" parent="CenterBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="CenterBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.28, 1)
+theme_override_font_sizes/font_size = 24
+text = "OPCIONES"
+horizontal_alignment = 1
+
+[node name="AudioSection" type="Label" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.68, 1)
+theme_override_font_sizes/font_size = 15
+text = "// AUDIO"
+
+[node name="MuteRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/MuteRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Audio general"
+
+[node name="MuteButton" type="Button" parent="CenterBox/Margin/VBox/MuteRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+text = "ACTIVADO"
+
+[node name="MasterRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/MasterRow"]
+custom_minimum_size = Vector2(165, 0)
+layout_mode = 2
+text = "Volumen maestro"
+
+[node name="MasterSlider" type="HSlider" parent="CenterBox/Margin/VBox/MasterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="MasterVal" type="Label" parent="CenterBox/Margin/VBox/MasterRow"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="VoiceRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/VoiceRow"]
+custom_minimum_size = Vector2(165, 0)
+layout_mode = 2
+text = "Volumen voces"
+
+[node name="VoiceSlider" type="HSlider" parent="CenterBox/Margin/VBox/VoiceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="VoiceVal" type="Label" parent="CenterBox/Margin/VBox/VoiceRow"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="HSeparator" type="HSeparator" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="GraphicsSection" type="Label" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.68, 1)
+theme_override_font_sizes/font_size = 15
+text = "// GRÁFICOS"
+
+[node name="PixelToggleRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/PixelToggleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Efecto pixelado"
+
+[node name="PixelButton" type="Button" parent="CenterBox/Margin/VBox/PixelToggleRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+text = "ACTIVADO"
+
+[node name="PixelResRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/PixelResRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Nivel de pixelado"
+
+[node name="PixelResOption" type="OptionButton" parent="CenterBox/Margin/VBox/PixelResRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+
+[node name="ResRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/ResRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Resolución ventana"
+
+[node name="ResOption" type="OptionButton" parent="CenterBox/Margin/VBox/ResRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+
+[node name="FullscreenRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/FullscreenRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Modo pantalla"
+
+[node name="FullscreenButton" type="Button" parent="CenterBox/Margin/VBox/FullscreenRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+text = "VENTANA"
+
+[node name="VsyncRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/VsyncRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "VSync"
+
+[node name="VsyncButton" type="Button" parent="CenterBox/Margin/VBox/VsyncRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+text = "ACTIVADO"
+
+[node name="CloseButton" type="Button" parent="CenterBox/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Volver"

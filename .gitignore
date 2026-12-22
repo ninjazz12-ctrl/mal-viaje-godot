@@ -1,0 +1,13 @@
+# Godot 4 cache & local builds
+.godot/
+
+# Blender automatic backup files
+*.blend1
+*.blend2
+
+# OS / temporary artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+_tmp_*.gd

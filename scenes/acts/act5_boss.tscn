@@ -1,0 +1,207 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/acts/act5_boss.gd" id="1_boss_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+
+[sub_resource type="Environment" id="Environment_boss"]
+background_mode = 1
+background_color = Color(0.06, 0.01, 0.02, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.48, 0.16, 0.2, 1)
+ambient_light_energy = 0.72
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.11, 0.01, 0.03, 1)
+fog_density = 0.045
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_obsidian"]
+albedo_color = Color(0.09, 0.05, 0.06, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arena_wall"]
+albedo_color = Color(0.16, 0.04, 0.06, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pillar"]
+albedo_color = Color(0.24, 0.07, 0.09, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_boss_flesh"]
+resource_local_to_scene = true
+albedo_color = Color(0.58, 0.09, 0.14, 1)
+emission_enabled = true
+emission = Color(0.32, 0.02, 0.04, 1)
+emission_energy_multiplier = 0.65
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_boss_cloak"]
+albedo_color = Color(0.11, 0.03, 0.05, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_boss_eye"]
+albedo_color = Color(1, 0.14, 0.2, 1)
+emission_enabled = true
+emission = Color(1, 0.14, 0.2, 1)
+emission_energy_multiplier = 2.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_boss_halo"]
+albedo_color = Color(0.95, 0.12, 0.18, 1)
+emission_enabled = true
+emission = Color(0.95, 0.12, 0.18, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_boss_base"]
+top_radius = 0.34
+bottom_radius = 0.72
+height = 1.4
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_boss_torso"]
+top_radius = 0.62
+bottom_radius = 0.3
+height = 1.15
+radial_segments = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_orb"]
+radius = 0.32
+height = 0.64
+radial_segments = 10
+rings = 6
+
+[node name="Act5Boss" type="Node3D"]
+script = ExtResource("1_boss_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_boss")
+
+[node name="BossLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.2, 0)
+light_color = Color(1, 0.26, 0.32, 1)
+light_energy = 1.85
+omni_range = 24.0
+
+[node name="ArenaShell" type="Node3D" parent="."]
+
+[node name="Floor" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(22.4, 0.2, 22.4)
+material = SubResource("StandardMaterial3D_obsidian")
+
+[node name="WallNorth" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, -11.15)
+use_collision = true
+size = Vector3(22.4, 5.6, 0.3)
+material = SubResource("StandardMaterial3D_arena_wall")
+
+[node name="WallSouth" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 11.15)
+use_collision = true
+size = Vector3(22.4, 5.6, 0.3)
+material = SubResource("StandardMaterial3D_arena_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.15, 2.8, 0)
+use_collision = true
+size = Vector3(0.3, 5.6, 22.4)
+material = SubResource("StandardMaterial3D_arena_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.15, 2.8, 0)
+use_collision = true
+size = Vector3(0.3, 5.6, 22.4)
+material = SubResource("StandardMaterial3D_arena_wall")
+
+[node name="PillarNW" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 2.4, -5.2)
+use_collision = true
+size = Vector3(1.4, 4.8, 1.4)
+material = SubResource("StandardMaterial3D_pillar")
+
+[node name="PillarNE" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 2.4, -5.2)
+use_collision = true
+size = Vector3(1.4, 4.8, 1.4)
+material = SubResource("StandardMaterial3D_pillar")
+
+[node name="PillarSW" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 2.4, 5.2)
+use_collision = true
+size = Vector3(1.4, 4.8, 1.4)
+material = SubResource("StandardMaterial3D_pillar")
+
+[node name="PillarSE" type="CSGBox3D" parent="ArenaShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 2.4, 5.2)
+use_collision = true
+size = Vector3(1.4, 4.8, 1.4)
+material = SubResource("StandardMaterial3D_pillar")
+
+[node name="EsselBoss" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.5)
+
+[node name="CloakBase" type="MeshInstance3D" parent="EsselBoss"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+mesh = SubResource("CylinderMesh_boss_base")
+surface_material_override/0 = SubResource("StandardMaterial3D_boss_cloak")
+
+[node name="Torso" type="MeshInstance3D" parent="EsselBoss"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+mesh = SubResource("CylinderMesh_boss_torso")
+surface_material_override/0 = SubResource("StandardMaterial3D_boss_flesh")
+
+[node name="Head" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+size = Vector3(0.68, 0.74, 0.62)
+material = SubResource("StandardMaterial3D_boss_flesh")
+
+[node name="HornL" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(0.866, 0.5, 0, -0.5, 0.866, 0, 0, 0, 1, -0.38, 3.28, 0)
+size = Vector3(0.18, 0.58, 0.18)
+material = SubResource("StandardMaterial3D_boss_cloak")
+
+[node name="HornR" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(0.866, -0.5, 0, 0.5, 0.866, 0, 0, 0, 1, 0.38, 3.28, 0)
+size = Vector3(0.18, 0.58, 0.18)
+material = SubResource("StandardMaterial3D_boss_cloak")
+
+[node name="ArmL" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(0.96, 0, 0.28, 0, 1, 0, -0.28, 0, 0.96, -0.82, 1.95, -0.28)
+size = Vector3(0.24, 1.15, 0.24)
+material = SubResource("StandardMaterial3D_boss_flesh")
+
+[node name="ArmR" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(0.96, 0, -0.28, 0, 1, 0, 0.28, 0, 0.96, 0.82, 1.95, -0.28)
+size = Vector3(0.24, 1.15, 0.24)
+material = SubResource("StandardMaterial3D_boss_flesh")
+
+[node name="EyeL" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 2.82, -0.32)
+size = Vector3(0.15, 0.1, 0.06)
+material = SubResource("StandardMaterial3D_boss_eye")
+
+[node name="EyeR" type="CSGBox3D" parent="EsselBoss"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 2.82, -0.32)
+size = Vector3(0.15, 0.1, 0.06)
+material = SubResource("StandardMaterial3D_boss_eye")
+
+[node name="BrokenHalo" type="CSGTorus3D" parent="EsselBoss"]
+transform = Transform3D(0.94, -0.34, 0, 0.34, 0.94, 0, 0, 0, 1, 0, 3.62, 0)
+inner_radius = 0.34
+outer_radius = 0.44
+sides = 8
+ring_sides = 5
+material = SubResource("StandardMaterial3D_boss_halo")
+
+[node name="Nametag3D" parent="EsselBoss" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.15, 0)
+display_name = "ESSEL"
+
+[node name="OrbTemplate" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("SphereMesh_orb")
+surface_material_override/0 = SubResource("StandardMaterial3D_boss_eye")
+
+[node name="Projectiles" type="Node3D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 7.5)
+capture_mouse_on_ready = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

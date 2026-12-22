@@ -1,0 +1,260 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/options_menu.tscn" id="2_options_menu"]
+
+[sub_resource type="Gradient" id="Gradient_neon_black"]
+offsets = PackedFloat32Array(0, 0.24, 0.62, 1)
+colors = PackedColorArray(0, 1, 0.28, 1, 0.02, 0.32, 0.08, 1, 0, 0.03, 0.01, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_bg"]
+gradient = SubResource("Gradient_neon_black")
+width = 64
+height = 256
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_item"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_selected"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu_script")
+
+[node name="GradientBg" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_bg")
+expand_mode = 1
+
+[node name="MenuUI" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="MenuColumn" type="VBoxContainer" parent="MenuUI"]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 56.0
+offset_right = 460.0
+offset_bottom = 440.0
+theme_override_constants/separation = 6
+
+[node name="NewGameButton" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Nueva Partida"
+alignment = 0
+
+[node name="ContinueButton" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Continuar"
+alignment = 0
+
+[node name="Act2Button" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Acto 2: Casa Aioria"
+alignment = 0
+
+[node name="Act3Button" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Acto 3: El Cuarto"
+alignment = 0
+
+[node name="Act4Button" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Acto 4: Backrooms"
+alignment = 0
+
+[node name="EyesRoomButton" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Zona 1: Cuarto de Ojos"
+alignment = 0
+
+[node name="Act5Button" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Acto 5: Jefe ESSEL"
+alignment = 0
+
+[node name="Act6Button" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Acto 6: El Hospital"
+alignment = 0
+
+[node name="Act7Button" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 0.45, 0.48, 1)
+theme_override_colors/font_focus_color = Color(1, 0.7, 0.72, 1)
+theme_override_colors/font_hover_color = Color(1, 0.7, 0.72, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.85, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Acto 7: Escape DOOM (Casa Aioria)"
+alignment = 0
+
+[node name="OptionsButton" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Opciones"
+alignment = 0
+
+[node name="QuitButton" type="Button" parent="MenuUI/MenuColumn"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.8, 1, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_item")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_selected")
+theme_override_styles/hover = SubResource("StyleBoxFlat_selected")
+theme_override_styles/focus = SubResource("StyleBoxFlat_selected")
+text = "Salir"
+alignment = 0
+
+[node name="Footer" type="VBoxContainer" parent="MenuUI"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 68.0
+offset_top = -78.0
+offset_right = 760.0
+offset_bottom = -24.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="GameTitle" type="Label" parent="MenuUI/Footer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 1, 0.58, 0.9)
+theme_override_font_sizes/font_size = 15
+text = "MAL PRESENTIMIENTO: ESSEL  //  HISTORIA COMPLETA (ACTOS 1-7)"
+
+[node name="EndingsLabel" type="Label" parent="MenuUI/Footer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.72, 0.67, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "Finales desbloqueados: 0/4"
+
+[node name="OptionsMenu" parent="." instance=ExtResource("2_options_menu")]

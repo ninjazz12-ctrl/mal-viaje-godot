@@ -1,0 +1,313 @@
+[gd_scene load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://scripts/acts/act1_streets.gd" id="1_streets_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="Texture2D" path="res://assets/sprites/Pizza Caida/pizza_caidapng.png" id="4_fallen_pizza_tex"]
+[ext_resource type="PackedScene" path="res://assets/3d/enviro_gran_via.glb" id="5_gran_via"]
+
+[sub_resource type="Environment" id="Environment_streets"]
+background_mode = 1
+background_color = Color(0.045, 0.062, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.32, 0.4, 0.52, 1)
+ambient_light_energy = 0.75
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.05, 0.07, 0.11, 1)
+fog_density = 0.042
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_asphalt"]
+albedo_color = Color(0.11, 0.12, 0.15, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sidewalk"]
+albedo_color = Color(0.24, 0.25, 0.27, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_building_a"]
+albedo_color = Color(0.16, 0.15, 0.18, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_building_b"]
+albedo_color = Color(0.2, 0.17, 0.16, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metro_sign"]
+albedo_color = Color(0.1, 0.18, 0.34, 1)
+emission_enabled = true
+emission = Color(0.14, 0.32, 0.65, 1)
+emission_energy_multiplier = 0.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pole"]
+albedo_color = Color(0.16, 0.18, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pole"]
+size = Vector3(0.14, 4.4, 0.14)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lamp"]
+albedo_color = Color(1, 0.85, 0.45, 1)
+emission_enabled = true
+emission = Color(1, 0.72, 0.18, 1)
+emission_energy_multiplier = 1.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_lamp_head"]
+size = Vector3(0.45, 0.16, 0.26)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gatorade"]
+albedo_color = Color(0.88, 0.1, 0.1, 1)
+emission_enabled = true
+emission = Color(0.55, 0.04, 0.04, 1)
+emission_energy_multiplier = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gatorade_cap"]
+albedo_color = Color(0.95, 0.42, 0.05, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gatorade"]
+top_radius = 0.14
+bottom_radius = 0.14
+height = 0.42
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gatorade_cap"]
+top_radius = 0.07
+bottom_radius = 0.08
+height = 0.09
+radial_segments = 8
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pickup"]
+size = Vector3(8.5, 2.2, 4.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pizza"]
+albedo_color = Color(0.94, 0.87, 0.75, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_exit"]
+albedo_color = Color(1, 0.95, 0.77, 1)
+emission_enabled = true
+emission = Color(1, 0.82, 0.4, 1)
+emission_energy_multiplier = 1.3
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_exit"]
+size = Vector3(8.5, 3.2, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_medkit"]
+albedo_color = Color(0.92, 0.96, 0.92, 1)
+emission_enabled = true
+emission = Color(0, 1, 0.35, 1)
+emission_energy_multiplier = 0.7
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_medkit"]
+size = Vector3(2.8, 2.2, 2.8)
+
+[node name="Act1Streets" type="Node3D"]
+script = ExtResource("1_streets_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_streets")
+
+[node name="MoonLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.906, -0.242, 0.348, 0, 0.821, 0.571, -0.423, -0.518, 0.744, 0, 12, 0)
+light_color = Color(0.45, 0.56, 0.75, 1)
+light_energy = 0.42
+
+[node name="StreetGeometry" type="Node3D" parent="."]
+
+[node name="EnviroGranVia" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
+
+[node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -31)
+visible = false
+use_collision = true
+size = Vector3(20.4, 0.2, 82)
+
+[node name="LeftBoundary" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.95, 2.5, -31)
+visible = false
+use_collision = true
+size = Vector3(0.4, 5, 82)
+material = SubResource("StandardMaterial3D_building_a")
+
+[node name="RightBoundary" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.95, 2.5, -31)
+visible = false
+use_collision = true
+size = Vector3(0.4, 5, 82)
+material = SubResource("StandardMaterial3D_building_a")
+
+[node name="ClosedMetroGate" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 5.5)
+use_collision = true
+size = Vector3(20.2, 3.6, 0.5)
+material = SubResource("StandardMaterial3D_building_b")
+
+[node name="MetroSign" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.7, 5.15)
+size = Vector3(2.6, 0.65, 0.12)
+material = SubResource("StandardMaterial3D_metro_sign")
+
+[node name="EndBlock" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -67.5)
+use_collision = true
+size = Vector3(20.5, 6.4, 1)
+material = SubResource("StandardMaterial3D_building_b")
+
+[node name="ExitDoorGlow" type="CSGBox3D" parent="StreetGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -66.8)
+size = Vector3(2.2, 2.8, 0.2)
+material = SubResource("StandardMaterial3D_exit")
+
+[node name="StreetLights" type="Node3D" parent="."]
+
+[node name="Pole0" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 2.2, -4)
+mesh = SubResource("BoxMesh_pole")
+surface_material_override/0 = SubResource("StandardMaterial3D_pole")
+
+[node name="LampHead0" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 4.35, -4)
+mesh = SubResource("BoxMesh_lamp_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_lamp")
+
+[node name="Light0" type="OmniLight3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 4, -4)
+light_color = Color(1, 0.78, 0.4, 1)
+light_energy = 2.0
+omni_range = 18.0
+
+[node name="Pole1" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 2.2, -18)
+mesh = SubResource("BoxMesh_pole")
+surface_material_override/0 = SubResource("StandardMaterial3D_pole")
+
+[node name="LampHead1" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.9, 4.35, -18)
+mesh = SubResource("BoxMesh_lamp_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_lamp")
+
+[node name="Light1" type="OmniLight3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 4, -18)
+light_color = Color(1, 0.78, 0.4, 1)
+light_energy = 2.0
+omni_range = 18.0
+
+[node name="Pole2" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 2.2, -32)
+mesh = SubResource("BoxMesh_pole")
+surface_material_override/0 = SubResource("StandardMaterial3D_pole")
+
+[node name="LampHead2" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 4.35, -32)
+mesh = SubResource("BoxMesh_lamp_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_lamp")
+
+[node name="Light2" type="OmniLight3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 4, -32)
+light_color = Color(1, 0.78, 0.4, 1)
+light_energy = 2.0
+omni_range = 18.0
+
+[node name="Pole3" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 2.2, -46)
+mesh = SubResource("BoxMesh_pole")
+surface_material_override/0 = SubResource("StandardMaterial3D_pole")
+
+[node name="LampHead3" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.9, 4.35, -46)
+mesh = SubResource("BoxMesh_lamp_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_lamp")
+
+[node name="Light3" type="OmniLight3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 4, -46)
+light_color = Color(1, 0.78, 0.4, 1)
+light_energy = 2.0
+omni_range = 18.0
+
+[node name="Pole4" type="MeshInstance3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, -62)
+mesh = SubResource("BoxMesh_pole")
+surface_material_override/0 = SubResource("StandardMaterial3D_pole")
+
+[node name="Light4" type="OmniLight3D" parent="StreetLights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -62)
+light_color = Color(1, 0.85, 0.55, 1)
+light_energy = 1.8
+omni_range = 18.0
+
+[node name="GatoradePickup" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.45, -16)
+
+[node name="Visual" type="Node3D" parent="GatoradePickup"]
+
+[node name="Mesh" type="MeshInstance3D" parent="GatoradePickup/Visual"]
+mesh = SubResource("CylinderMesh_gatorade")
+surface_material_override/0 = SubResource("StandardMaterial3D_gatorade")
+
+[node name="Cap" type="MeshInstance3D" parent="GatoradePickup/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+mesh = SubResource("CylinderMesh_gatorade_cap")
+surface_material_override/0 = SubResource("StandardMaterial3D_gatorade_cap")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GatoradePickup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0.7, 0)
+shape = SubResource("BoxShape3D_pickup")
+
+[node name="PizzasPickup" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.2, -30)
+
+[node name="Visual" type="Node3D" parent="PizzasPickup"]
+
+[node name="Box1" type="CSGBox3D" parent="PizzasPickup/Visual"]
+size = Vector3(0.85, 0.11, 0.85)
+material = SubResource("StandardMaterial3D_pizza")
+
+[node name="Box2" type="CSGBox3D" parent="PizzasPickup/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+size = Vector3(0.85, 0.11, 0.85)
+material = SubResource("StandardMaterial3D_pizza")
+
+[node name="Box3" type="CSGBox3D" parent="PizzasPickup/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
+size = Vector3(0.85, 0.11, 0.85)
+material = SubResource("StandardMaterial3D_pizza")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PizzasPickup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0.8, 0)
+shape = SubResource("BoxShape3D_pickup")
+
+[node name="MedkitPickup" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.3, -42)
+
+[node name="Visual" type="Node3D" parent="MedkitPickup"]
+
+[node name="Box" type="CSGBox3D" parent="MedkitPickup/Visual"]
+size = Vector3(0.45, 0.28, 0.34)
+material = SubResource("StandardMaterial3D_medkit")
+
+[node name="CrossH" type="CSGBox3D" parent="MedkitPickup/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(0.22, 0.04, 0.07)
+material = SubResource("StandardMaterial3D_gatorade")
+
+[node name="CrossV" type="CSGBox3D" parent="MedkitPickup/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(0.07, 0.04, 0.22)
+material = SubResource("StandardMaterial3D_gatorade")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MedkitPickup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("BoxShape3D_medkit")
+
+[node name="ExitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -63)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ExitArea"]
+shape = SubResource("BoxShape3D_exit")
+
+[node name="FallenPizza" type="Sprite3D" parent="."]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.03, -51)
+pixel_size = 0.0024
+texture_filter = 0
+texture = ExtResource("4_fallen_pizza_tex")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2)
+capture_mouse_on_ready = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

@@ -1,0 +1,36 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/nametag_3d.gd" id="1_nametag_script"]
+
+[sub_resource type="SystemFont" id="SystemFont_mc"]
+font_names = PackedStringArray("Consolas", "Lucida Console", "Courier New", "monospace")
+antialiasing = 0
+subpixel_positioning = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mc_bg"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0, 0, 0.56)
+billboard_mode = 1
+render_priority = 1
+
+[sub_resource type="QuadMesh" id="QuadMesh_mc_bg"]
+resource_local_to_scene = true
+size = Vector2(0.8, 0.23)
+
+[node name="Nametag3D" type="Node3D"]
+script = ExtResource("1_nametag_script")
+
+[node name="Backdrop" type="MeshInstance3D" parent="."]
+mesh = SubResource("QuadMesh_mc_bg")
+surface_material_override/0 = SubResource("StandardMaterial3D_mc_bg")
+
+[node name="Label3D" type="Label3D" parent="."]
+billboard = 1
+render_priority = 2
+shaded = false
+text = "NPC"
+font = SubResource("SystemFont_mc")
+font_size = 36
+outline_size = 0
+pixel_size = 0.0045

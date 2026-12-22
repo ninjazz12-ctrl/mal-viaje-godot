@@ -1,0 +1,459 @@
+extends Node3D
+## Acto 4: Estilo Backrooms (Nivel 0) — pasillos amarillos húmedos, luces fluorescentes y persecución final hacia la salida roja.
+
+enum BackroomsStage { EXPLORING, FINAL_CHASE, REACHED_EXIT, CAUGHT }
+
+const FLASHBACK_DIR: String = "res://assets/flashbacks"
+const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
+const STALKER_CHASE_SPEED: float = 4.25
+const STALKER_CATCH_DIST: float = 1.25
+
+@onready var player: CharacterBody3D = $Player
+@onready var hud: CanvasLayer = $HUD
+@onready var flashback_layer: CanvasLayer = $FlashbackLayer
+@onready var flashback_backdrop: ColorRect = $FlashbackLayer/FlashbackBackdrop
+@onready var flashback_image: TextureRect = $FlashbackLayer/FlashbackImage
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var lights_group: Node3D = $Lights
+@onready var backrooms_shell: Node3D = $BackroomsShell
+@onready var maze_walls: Node3D = $MazeWalls
+@onready var fluorescent_panels: Node3D = $FluorescentPanels
+@onready var exit_door: Node3D = $ExitDoor
+@onready var light_hall: OmniLight3D = $Lights/LightHall
+@onready var light_corridor: OmniLight3D = $Lights/LightCorridor
+@onready var light_exit: OmniLight3D = $Lights/LightExit
+@onready var panel_3: CSGBox3D = $FluorescentPanels/Panel3
+@onready var panel_5: CSGBox3D = $FluorescentPanels/Panel5
+@onready var exit_area: Area3D = $ExitArea
+@onready var medkit_pickup: Area3D = $MedkitPickup
+@onready var shadow_entity: Node3D = $ShadowEntity
+
+var _stage: BackroomsStage = BackroomsStage.EXPLORING
+var _elapsed: float = 0.0
+var _saw_hall_entity: bool = false
+var _transitioning: bool = false
+var _has_medkit: bool = false
+var _in_medkit_zone: bool = false
+var _stalker_stun: float = 0.0
+var _shove_cooldown: float = 0.0
+var _flashback_paths: Array[String] = []
+var _flashback_index: int = 0
+var _flashback_cooldown: float = 3.2
+var _burst_remaining: int = 0
+var _burst_step_timer: float = 0.0
+var _burst_min_hold: float = 0.11
+var _burst_max_hold: float = 0.2
+var _burst_alpha: float = 0.65
+var _burst_gap: bool = false
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_init_flashbacks()
+	GameState.current_act = 4
+	GameState.trip_intensity = 0.24 if GameState.permanent_glitch_loop else 0.14
+
+	player.set_static_mode(false)
+	player.head_bob_enabled = true
+	player.move_speed = 6.8
+	player.set_mouse_captured(true)
+	player.stepped.connect(_on_player_stepped)
+	exit_area.body_entered.connect(_on_exit_entered)
+	medkit_pickup.body_entered.connect(_on_medkit_entered)
+	medkit_pickup.body_exited.connect(_on_medkit_exited)
+	hud.menu_requested.connect(_return_to_menu)
+	hud.action_pressed.connect(_on_contextual_action)
+	GameState.settings_changed.connect(_sync_flashback_pixelation)
+	if GameState.body != null:
+		GameState.body.collapsed.connect(_on_body_collapsed)
+	_sync_flashback_pixelation()
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.stop_loops()
+		sm.start_backrooms_buzz(0.35)
+
+	shadow_entity.visible = false
+	_start_looping_animation(shadow_entity)
+	flashback_layer.visible = false
+	hud.auto_glitch_text_enabled = false
+	hud.clear_subtitle()
+	hud.set_hands_mode("walk")
+	await hud.fade_from_black(0.6)
+	if is_inside_tree() and _stage == BackroomsStage.EXPLORING:
+		_queue_flashback_burst(3, 0.48, 0.78, 0.7)
+
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	if _shove_cooldown > 0.0:
+		_shove_cooldown -= delta
+	if not _has_medkit and medkit_pickup.visible:
+		$MedkitPickup/Visual.rotation.y += delta * 1.6
+	if _stage == BackroomsStage.CAUGHT or _stage == BackroomsStage.REACHED_EXIT:
+		flashback_layer.visible = false
+		return
+
+	_update_fluorescent_flicker()
+	_update_flashbacks(delta)
+
+	var p_pos: Vector3 = player.global_position
+	if not _saw_hall_entity and p_pos.z < 17.5:
+		_trigger_hall_sighting()
+
+	if _stage == BackroomsStage.EXPLORING and p_pos.z < -24.5:
+		_start_final_chase()
+
+	if _stage == BackroomsStage.FINAL_CHASE and shadow_entity.visible and not _transitioning:
+		if _stalker_stun > 0.0:
+			_stalker_stun -= delta
+			shadow_entity.rotation.z = sin(_elapsed * 26.0) * 0.12
+			return
+		var target_xz := Vector3(p_pos.x, shadow_entity.global_position.y, p_pos.z)
+		var dist: float = shadow_entity.global_position.distance_to(target_xz)
+		if dist > 0.05:
+			shadow_entity.look_at(target_xz, Vector3.UP)
+		var sm: Node = get_node_or_null("/root/SoundManager")
+		if sm != null:
+			var proximity: float = clampf(1.0 - (dist - 1.2) / 10.0, 0.0, 1.0)
+			sm.set_demon_voice_proximity(proximity)
+		if dist <= STALKER_CATCH_DIST:
+			_trigger_caught()
+			return
+		var dir: Vector3 = (target_xz - shadow_entity.global_position).normalized()
+		shadow_entity.global_position += dir * (STALKER_CHASE_SPEED * delta)
+		shadow_entity.rotation.z = sin(_elapsed * 14.0) * 0.05
+
+
+func _physics_process(_delta: float) -> void:
+	if _stage == BackroomsStage.EXPLORING or _stage == BackroomsStage.FINAL_CHASE:
+		var speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 6.8, 0.0, 1.0)
+		var tremble: float = 0.25 if _stage == BackroomsStage.FINAL_CHASE else 0.08
+		hud.set_hands_motion(speed_norm, 0.0, tremble)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact"):
+		if _stage == BackroomsStage.CAUGHT:
+			_retry_backrooms()
+		elif _in_medkit_zone and not _has_medkit:
+			_collect_medkit()
+	elif _stage == BackroomsStage.EXPLORING or _stage == BackroomsStage.FINAL_CHASE:
+		if event.is_action_pressed("shove_dash"):
+			_shove_or_dash()
+		elif event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				_shove_or_dash()
+
+
+func _on_contextual_action() -> void:
+	if _stage == BackroomsStage.CAUGHT:
+		_retry_backrooms()
+	elif _in_medkit_zone and not _has_medkit:
+		_collect_medkit()
+
+
+func _on_player_stepped() -> void:
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_step()
+
+
+func _update_fluorescent_flicker() -> void:
+	var pulse: float = 1.0
+	if _rng.randf() < 0.08:
+		pulse = _rng.randf_range(0.18, 0.72)
+	light_hall.light_energy = 1.35 * pulse
+	light_corridor.light_energy = 1.15 * (0.35 if _rng.randf() < 0.06 else 1.0)
+	light_exit.light_energy = 1.4 + 0.55 * sin(_elapsed * 6.5)
+	panel_3.visible = pulse > 0.3
+	panel_5.visible = light_corridor.light_energy > 0.5
+
+
+func _trigger_hall_sighting() -> void:
+	_saw_hall_entity = true
+	shadow_entity.global_position = Vector3(2.0, 0.0, -4.0)
+	shadow_entity.visible = true
+	_queue_flashback_burst(4, 0.42, 0.7, 0.75)
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_demon_burst(DEMON_VOICE_STREAM, -5.0)
+
+	await get_tree().create_timer(1.6).timeout
+	if not is_inside_tree() or _stage != BackroomsStage.EXPLORING:
+		return
+	shadow_entity.visible = false
+
+
+func _start_final_chase() -> void:
+	if _stage != BackroomsStage.EXPLORING:
+		return
+	_stage = BackroomsStage.FINAL_CHASE
+	GameState.trip_intensity = 0.36
+	shadow_entity.global_position = Vector3(-12.0, 0.0, -19.0)
+	shadow_entity.visible = true
+	_start_looping_animation(shadow_entity)
+	_flashback_cooldown = 1.8
+	_queue_flashback_burst(3, 0.3, 0.5, 0.8)
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.start_horror_drone(0.55)
+		sm.start_demon_voice_loop(DEMON_VOICE_STREAM, -3.5)
+
+
+func _on_exit_entered(body: Node3D) -> void:
+	if body != player or _transitioning:
+		return
+	if _stage != BackroomsStage.EXPLORING and _stage != BackroomsStage.FINAL_CHASE:
+		return
+	_stage = BackroomsStage.REACHED_EXIT
+	_transitioning = true
+	_burst_remaining = 0
+	flashback_layer.visible = false
+
+	player.set_static_mode(true, false)
+	hud.set_hands_mode("none")
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.stop_demon_voice()
+		sm.play_glass_shatter()
+
+	await hud.fade_to_black(0.45)
+	if not is_inside_tree():
+		return
+	GameState.go_to_scene(GameState.ACT4_EYES_SCENE, 4)
+
+
+func _trigger_caught() -> void:
+	if _transitioning:
+		return
+	_stage = BackroomsStage.CAUGHT
+	_transitioning = true
+	_burst_remaining = 0
+	flashback_layer.visible = false
+	player.set_static_mode(true, false)
+	hud.set_hands_mode("none")
+	GameState.trip_intensity = 0.92
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_hurt()
+		sm.play_demon_burst(DEMON_VOICE_STREAM, 2.5)
+
+	await hud.fade_to_black(0.45)
+	if not is_inside_tree():
+		return
+	if sm != null:
+		sm.stop_loops()
+	GameState.trip_intensity = 0.0
+	backrooms_shell.visible = false
+	maze_walls.visible = false
+	fluorescent_panels.visible = false
+	exit_door.visible = false
+	shadow_entity.visible = false
+	lights_group.visible = false
+	if world_env.environment != null:
+		world_env.environment.background_color = Color.BLACK
+		world_env.environment.ambient_light_energy = 0.0
+		world_env.environment.fog_enabled = false
+	hud.fade_overlay.modulate.a = 0.0
+	_transitioning = false
+	hud.show_action_prompt("[E] REINTENTAR BACKROOMS", true)
+
+
+func _start_looping_animation(root: Node) -> void:
+	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		return
+	var anims := ap.get_animation_list()
+	if anims.size() > 0:
+		var anim := ap.get_animation(anims[0])
+		if anim != null:
+			anim.loop_mode = Animation.LOOP_LINEAR
+		ap.play(anims[0])
+
+
+func _retry_backrooms() -> void:
+	if GameState.body != null:
+		GameState.body.recover_for_retry()
+	GameState.go_to_scene(GameState.ACT4_BACKROOMS_SCENE, 4)
+
+
+func _collect_medkit() -> void:
+	_has_medkit = true
+	medkit_pickup.visible = false
+	medkit_pickup.set_deferred("monitoring", false)
+	hud.hide_action_prompt()
+	if GameState.body != null:
+		GameState.body.add_supplies(1, 1, 1)
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_heal()
+
+
+func _on_medkit_entered(body: Node3D) -> void:
+	if body != player or _has_medkit:
+		return
+	_in_medkit_zone = true
+	hud.show_action_prompt("[E]")
+
+
+func _on_medkit_exited(body: Node3D) -> void:
+	if body != player:
+		return
+	_in_medkit_zone = false
+	if _stage != BackroomsStage.CAUGHT:
+		hud.hide_action_prompt()
+
+
+func _shove_or_dash() -> void:
+	if _shove_cooldown > 0.0:
+		return
+	if _stage == BackroomsStage.FINAL_CHASE and shadow_entity.visible:
+		var dist: float = shadow_entity.global_position.distance_to(player.global_position)
+		if dist <= 3.1:
+			if GameState.body == null or GameState.body.spend_stamina(20.0):
+				_shove_cooldown = 1.2
+				_stalker_stun = 1.15
+				var push: Vector3 = shadow_entity.global_position - player.global_position
+				push.y = 0.0
+				if push.length_squared() > 0.01:
+					shadow_entity.global_position += push.normalized() * 1.4
+				hud.trigger_punch(true)
+				var sm: Node = get_node_or_null("/root/SoundManager")
+				if sm != null:
+					sm.play_hurt()
+				return
+	if player.perform_dash():
+		_shove_cooldown = 0.7
+
+
+func _on_body_collapsed(_cause: String) -> void:
+	_trigger_caught()
+
+
+func _exit_tree() -> void:
+	if GameState.settings_changed.is_connected(_sync_flashback_pixelation):
+		GameState.settings_changed.disconnect(_sync_flashback_pixelation)
+	if GameState.body != null and GameState.body.collapsed.is_connected(_on_body_collapsed):
+		GameState.body.collapsed.disconnect(_on_body_collapsed)
+	if flashback_image != null:
+		flashback_image.texture = null
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.stop_demon_voice()
+
+
+func _sync_flashback_pixelation() -> void:
+	if flashback_image == null:
+		return
+	var mat := flashback_image.material as ShaderMaterial
+	if mat != null:
+		mat.set_shader_parameter("enabled", GameState.pixel_enabled)
+		mat.set_shader_parameter("target_vertical_res", clampf(GameState.get_pixel_vertical_res() * 0.85, 120.0, 480.0))
+
+
+func _return_to_menu() -> void:
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.stop_loops()
+	GameState.trip_intensity = 0.28 if GameState.permanent_glitch_loop else 0.0
+	GameState.go_to_menu()
+
+
+func _init_flashbacks() -> void:
+	var seen: Dictionary = {}
+	var candidates: PackedStringArray = ResourceLoader.list_directory(FLASHBACK_DIR)
+	if candidates.is_empty():
+		var dir := DirAccess.open(FLASHBACK_DIR)
+		if dir != null:
+			candidates = dir.get_files()
+	for fname: String in candidates:
+		var clean_name: String = fname.trim_suffix(".remap").trim_suffix(".import")
+		var ext: String = clean_name.get_extension().to_lower()
+		if ext in ["png", "jpg", "jpeg", "webp"]:
+			seen[FLASHBACK_DIR.path_join(clean_name)] = true
+	for path_key: Variant in seen.keys():
+		_flashback_paths.append(str(path_key))
+	_shuffle_flashbacks()
+
+
+func _shuffle_flashbacks() -> void:
+	for i: int in range(_flashback_paths.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var tmp: String = _flashback_paths[i]
+		_flashback_paths[i] = _flashback_paths[j]
+		_flashback_paths[j] = tmp
+	_flashback_index = 0
+
+
+func _pop_next_flashback_texture() -> Texture2D:
+	if _flashback_paths.is_empty():
+		return null
+	var path: String = _flashback_paths[_flashback_index]
+	_flashback_index += 1
+	if _flashback_index >= _flashback_paths.size():
+		_shuffle_flashbacks()
+	return load(path) as Texture2D
+
+
+func _queue_flashback_burst(count: int, min_hold: float, max_hold: float, alpha: float) -> void:
+	if _flashback_paths.is_empty():
+		return
+	_burst_remaining = maxi(_burst_remaining, count)
+	_burst_min_hold = min_hold
+	_burst_max_hold = max_hold
+	_burst_alpha = clampf(alpha, 0.25, 0.92)
+	_burst_gap = false
+	_burst_step_timer = 0.0
+
+
+func _update_flashbacks(delta: float) -> void:
+	if _flashback_paths.is_empty():
+		return
+
+	if _burst_remaining > 0:
+		_burst_step_timer -= delta
+		if _burst_step_timer <= 0.0:
+			if _burst_gap:
+				flashback_layer.visible = false
+				_burst_gap = false
+				_burst_step_timer = _rng.randf_range(0.03, 0.07)
+			else:
+				var tex: Texture2D = _pop_next_flashback_texture()
+				if tex != null:
+					flashback_image.texture = tex
+					flashback_image.pivot_offset = flashback_image.size * 0.5
+					flashback_image.rotation = _rng.randf_range(-0.045, 0.045)
+					var zoom: float = _rng.randf_range(1.0, 1.12)
+					flashback_image.scale = Vector2(zoom, zoom)
+					flashback_image.modulate = Color(1.0, 1.0, 1.0, _rng.randf_range(_burst_alpha - 0.1, _burst_alpha + 0.08))
+					flashback_backdrop.color = Color(0.06, 0.0, 0.01, 0.58) if _stage == BackroomsStage.FINAL_CHASE else Color(0.0, 0.0, 0.0, 0.5)
+					flashback_layer.visible = true
+					var sm: Node = get_node_or_null("/root/SoundManager")
+					if sm != null and _rng.randf() < 0.65:
+						sm.play_beep(_rng.randf_range(120.0, 190.0), _rng.randf_range(75.0, 110.0))
+				_burst_remaining -= 1
+				_burst_gap = true
+				_burst_step_timer = _rng.randf_range(_burst_min_hold, _burst_max_hold)
+		return
+
+	if flashback_layer.visible:
+		_burst_step_timer -= delta
+		if _burst_step_timer <= 0.0:
+			flashback_layer.visible = false
+		return
+
+	_flashback_cooldown -= delta
+	if _flashback_cooldown <= 0.0:
+		if _stage == BackroomsStage.FINAL_CHASE:
+			_flashback_cooldown = _rng.randf_range(2.0, 3.0)
+			_queue_flashback_burst(_rng.randi_range(2, 3), 0.3, 0.5, 0.8)
+		else:
+			_flashback_cooldown = _rng.randf_range(3.8, 6.0)
+			_queue_flashback_burst(_rng.randi_range(2, 3), 0.55, 0.95, 0.72)

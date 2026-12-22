@@ -1,0 +1,643 @@
+extends Node
+## Autoload de audio procedural (sin archivos externos) y cola de voces usando AudioStreamPlayer.
+
+signal voice_clip_started(index: int)
+signal voice_queue_finished
+
+const MIX_RATE: float = 22050.0
+const BUFFER_SECONDS: float = 0.22
+
+enum AmbientMode { NONE, BUS, STREET, HORROR, FLUORESCENT, SIREN, EKG }
+
+var muted: bool = false:
+	set(value):
+		muted = value
+		if _ambient_player != null:
+			_ambient_player.volume_db = -80.0 if muted else 0.0
+		if _sfx_player != null:
+			_sfx_player.volume_db = -80.0 if muted else 0.0
+		if _voice_player != null:
+			_voice_player.volume_db = -80.0 if muted else 0.0
+		if _demon_player != null:
+			_demon_player.volume_db = -80.0 if muted else _demon_target_db
+
+var _ambient_mode: AmbientMode = AmbientMode.NONE
+var _horror_intensity: float = 0.2
+var _ambient_player: AudioStreamPlayer
+var _sfx_player: AudioStreamPlayer
+var _voice_player: AudioStreamPlayer
+var _voice_bus_idx: int = -1
+var _voice_distort_fx: AudioEffectDistortion
+var _voice_pitch_fx: AudioEffectPitchShift
+var _voice_reverb_fx: AudioEffectReverb
+var _voice_distortion_amount: float = 0.0
+var _voice_queue: Array[AudioStream] = []
+var _voice_index: int = -1
+var _voice_gap: float = 0.2
+
+var _demon_player: AudioStreamPlayer
+var _demon_bus_idx: int = -1
+var _demon_pitch_fx: AudioEffectPitchShift
+var _demon_delay_fx: AudioEffectDelay
+var _demon_reverb_fx: AudioEffectReverb
+var _demon_distort_fx: AudioEffectDistortion
+var _demon_lp_fx: AudioEffectLowPassFilter
+var _demon_loop_stream: AudioStream = null
+var _demon_loop_active: bool = false
+var _demon_pause_timer: float = 0.0
+var _demon_mod_timer: float = 0.0
+var _demon_garble_timer: float = 0.0
+var _demon_garbled: bool = false
+var _demon_target_db: float = -2.0
+var _ambient_phase_a: float = 0.0
+var _ambient_phase_b: float = 0.0
+var _ambient_lp_state: float = 0.0
+var _active_sfx: Array[Dictionary] = []
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_ambient_player = _create_generator_player("AmbientGenerator")
+	_sfx_player = _create_generator_player("SfxGenerator")
+	_setup_voice_bus()
+	_setup_demon_bus()
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "VoicePlayer"
+	_voice_player.bus = &"Voice"
+	_voice_player.finished.connect(_on_voice_finished)
+	_demon_player = AudioStreamPlayer.new()
+	_demon_player.name = "DemonVoicePlayer"
+	_demon_player.bus = &"DemonVoice"
+	_demon_player.finished.connect(_on_demon_voice_finished)
+	add_child(_ambient_player)
+	add_child(_sfx_player)
+	add_child(_voice_player)
+	add_child(_demon_player)
+	_ambient_player.play()
+	_sfx_player.play()
+
+
+func _exit_tree() -> void:
+	stop_voice()
+	stop_demon_voice()
+	for bus_name: StringName in [&"DemonVoice", &"Voice"]:
+		var idx: int = AudioServer.get_bus_index(bus_name)
+		if idx != -1:
+			AudioServer.remove_bus(idx)
+	_voice_bus_idx = -1
+	_demon_bus_idx = -1
+	_voice_distort_fx = null
+	_voice_pitch_fx = null
+	_voice_reverb_fx = null
+	_demon_pitch_fx = null
+	_demon_delay_fx = null
+	_demon_reverb_fx = null
+	_demon_distort_fx = null
+	_demon_lp_fx = null
+	if _ambient_player != null:
+		_ambient_player.stop()
+		_ambient_player.stream = null
+	if _sfx_player != null:
+		_sfx_player.stop()
+		_sfx_player.stream = null
+
+
+func _process(delta: float) -> void:
+	_fill_ambient_buffer()
+	_fill_sfx_buffer()
+	_update_demon_voice(delta)
+
+
+func toggle_mute() -> bool:
+	muted = not muted
+	return muted
+
+
+func start_bus_engine() -> void:
+	_ambient_mode = AmbientMode.BUS
+
+
+func start_street_ambient() -> void:
+	_ambient_mode = AmbientMode.STREET
+
+
+func start_horror_drone(intensity: float = 0.3) -> void:
+	_horror_intensity = clampf(intensity, 0.0, 1.0)
+	_ambient_mode = AmbientMode.HORROR
+
+
+func start_backrooms_buzz(flicker_intensity: float = 0.25) -> void:
+	_horror_intensity = clampf(flicker_intensity, 0.0, 1.0)
+	_ambient_phase_a = 0.0
+	_ambient_phase_b = 0.0
+	_ambient_mode = AmbientMode.FLUORESCENT
+
+
+func start_police_siren() -> void:
+	_ambient_phase_a = 0.0
+	_ambient_phase_b = 0.0
+	_ambient_mode = AmbientMode.SIREN
+
+
+func start_hospital_ekg() -> void:
+	_ambient_phase_a = 0.0
+	_ambient_phase_b = 0.0
+	_ambient_mode = AmbientMode.EKG
+
+
+func stop_loops() -> void:
+	_ambient_mode = AmbientMode.NONE
+	stop_voice()
+	stop_demon_voice()
+
+
+func play_voice(stream: AudioStream, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
+	if stream == null:
+		return
+	_voice_queue.clear()
+	_voice_index = 0
+	_voice_player.stream = stream
+	_voice_player.volume_db = -80.0 if muted else volume_db
+	_voice_player.pitch_scale = pitch_scale
+	_voice_player.play()
+	voice_clip_started.emit(0)
+
+
+func play_voice_queue(streams: Array, gap_seconds: float = 0.2) -> void:
+	stop_voice()
+	_voice_gap = maxf(gap_seconds, 0.0)
+	for raw: Variant in streams:
+		if raw is AudioStream:
+			_voice_queue.append(raw as AudioStream)
+	if _voice_queue.is_empty():
+		voice_queue_finished.emit()
+		return
+	_voice_index = 0
+	_play_current_queued_voice()
+
+
+func stop_voice() -> void:
+	_voice_queue.clear()
+	_voice_index = -1
+	set_voice_distortion(0.0)
+	if _voice_player != null:
+		_voice_player.stop()
+		_voice_player.stream = null
+
+
+func set_voice_distortion(amount: float, wobble_phase: float = 0.0) -> void:
+	_voice_distortion_amount = clampf(amount, 0.0, 1.0)
+	if _voice_bus_idx < 0:
+		return
+	var active: bool = _voice_distortion_amount > 0.01
+	AudioServer.set_bus_effect_enabled(_voice_bus_idx, 0, active)
+	AudioServer.set_bus_effect_enabled(_voice_bus_idx, 1, active)
+	AudioServer.set_bus_effect_enabled(_voice_bus_idx, 2, active)
+	if not active:
+		if _voice_player != null:
+			_voice_player.pitch_scale = 1.0
+		return
+
+	_voice_distort_fx.drive = lerpf(0.08, 0.88, _voice_distortion_amount)
+	_voice_distort_fx.pre_gain = lerpf(0.0, 7.0, _voice_distortion_amount)
+	_voice_distort_fx.post_gain = lerpf(0.0, -5.0, _voice_distortion_amount)
+
+	var wobble: float = sin(wobble_phase) * 0.06 * _voice_distortion_amount
+	_voice_pitch_fx.pitch_scale = clampf(lerpf(1.0, 0.72, _voice_distortion_amount) + wobble, 0.5, 1.2)
+	_voice_reverb_fx.wet = lerpf(0.0, 0.42, _voice_distortion_amount)
+	_voice_reverb_fx.dry = lerpf(1.0, 0.68, _voice_distortion_amount)
+
+	if _voice_player != null:
+		_voice_player.pitch_scale = lerpf(1.0, 0.88, _voice_distortion_amount)
+
+
+func _setup_voice_bus() -> void:
+	_voice_bus_idx = AudioServer.get_bus_index(&"Voice")
+	if _voice_bus_idx == -1:
+		AudioServer.add_bus()
+		_voice_bus_idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(_voice_bus_idx, &"Voice")
+		AudioServer.set_bus_send(_voice_bus_idx, &"Master")
+
+	while AudioServer.get_bus_effect_count(_voice_bus_idx) > 0:
+		AudioServer.remove_bus_effect(_voice_bus_idx, 0)
+
+	_voice_distort_fx = AudioEffectDistortion.new()
+	_voice_distort_fx.mode = AudioEffectDistortion.MODE_OVERDRIVE
+	_voice_pitch_fx = AudioEffectPitchShift.new()
+	_voice_reverb_fx = AudioEffectReverb.new()
+	_voice_reverb_fx.room_size = 0.68
+	_voice_reverb_fx.damping = 0.35
+
+	AudioServer.add_bus_effect(_voice_bus_idx, _voice_distort_fx)
+	AudioServer.add_bus_effect(_voice_bus_idx, _voice_pitch_fx)
+	AudioServer.add_bus_effect(_voice_bus_idx, _voice_reverb_fx)
+	set_voice_distortion(0.0)
+
+
+func start_demon_voice_loop(stream: AudioStream, base_db: float = -1.0) -> void:
+	if stream == null:
+		return
+	_demon_loop_stream = stream
+	_demon_loop_active = true
+	_demon_target_db = base_db
+	_demon_pause_timer = 0.0
+	_play_demon_clip(stream)
+
+
+func play_demon_burst(stream: AudioStream, base_db: float = 2.0) -> void:
+	if stream == null:
+		return
+	_demon_loop_active = false
+	_demon_target_db = base_db
+	_demon_garbled = true
+	_apply_demon_fx_state(0.62, 1.0)
+	_play_demon_clip(stream, true)
+
+
+func set_demon_voice_proximity(proximity: float) -> void:
+	# proximity en [0.0, 1.0]: aumenta volumen y cercanía conforme se acerca el demonio.
+	var p: float = clampf(proximity, 0.0, 1.0)
+	_demon_target_db = lerpf(-9.0, 3.0, p)
+	if _demon_player != null:
+		_demon_player.volume_db = -80.0 if muted else _demon_target_db
+
+
+func stop_demon_voice() -> void:
+	_demon_loop_active = false
+	_demon_loop_stream = null
+	_demon_pause_timer = 0.0
+	if _demon_player != null:
+		_demon_player.stop()
+		_demon_player.stream = null
+
+
+func _setup_demon_bus() -> void:
+	_demon_bus_idx = AudioServer.get_bus_index(&"DemonVoice")
+	if _demon_bus_idx == -1:
+		AudioServer.add_bus()
+		_demon_bus_idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(_demon_bus_idx, &"DemonVoice")
+		AudioServer.set_bus_send(_demon_bus_idx, &"Master")
+
+	while AudioServer.get_bus_effect_count(_demon_bus_idx) > 0:
+		AudioServer.remove_bus_effect(_demon_bus_idx, 0)
+
+	_demon_pitch_fx = AudioEffectPitchShift.new()
+	_demon_delay_fx = AudioEffectDelay.new()
+	_demon_delay_fx.dry = 0.82
+	_demon_delay_fx.tap1_active = true
+	_demon_delay_fx.tap1_delay_ms = 210.0
+	_demon_delay_fx.tap1_level_db = -5.5
+	_demon_delay_fx.tap2_active = true
+	_demon_delay_fx.tap2_delay_ms = 430.0
+	_demon_delay_fx.tap2_level_db = -10.5
+	_demon_delay_fx.feedback_active = true
+	_demon_delay_fx.feedback_delay_ms = 340.0
+	_demon_delay_fx.feedback_level_db = -8.5
+
+	_demon_reverb_fx = AudioEffectReverb.new()
+	_demon_reverb_fx.room_size = 0.84
+	_demon_reverb_fx.damping = 0.25
+	_demon_reverb_fx.wet = 0.44
+	_demon_reverb_fx.dry = 0.68
+
+	_demon_distort_fx = AudioEffectDistortion.new()
+	_demon_distort_fx.mode = AudioEffectDistortion.MODE_WAVESHAPE
+	_demon_lp_fx = AudioEffectLowPassFilter.new()
+	_demon_lp_fx.resonance = 0.8
+
+	AudioServer.add_bus_effect(_demon_bus_idx, _demon_pitch_fx)
+	AudioServer.add_bus_effect(_demon_bus_idx, _demon_delay_fx)
+	AudioServer.add_bus_effect(_demon_bus_idx, _demon_reverb_fx)
+	AudioServer.add_bus_effect(_demon_bus_idx, _demon_distort_fx)
+	AudioServer.add_bus_effect(_demon_bus_idx, _demon_lp_fx)
+	_apply_demon_fx_state(0.85, 0.0)
+
+
+func _play_demon_clip(stream: AudioStream, force_garbled: bool = false) -> void:
+	if _demon_player == null or stream == null:
+		return
+	_demon_player.stream = stream
+	_demon_player.volume_db = -80.0 if muted else _demon_target_db
+	_demon_player.pitch_scale = _rng.randf_range(0.76, 1.06)
+	_demon_garbled = force_garbled or (_rng.randf() < 0.4)
+	_demon_garble_timer = _rng.randf_range(0.45, 1.05)
+	_demon_mod_timer = 0.0
+	_demon_player.play()
+
+
+func _on_demon_voice_finished() -> void:
+	if _demon_loop_active and _demon_loop_stream != null:
+		_demon_pause_timer = _rng.randf_range(0.55, 1.35)
+
+
+func _update_demon_voice(delta: float) -> void:
+	if _demon_player == null or _demon_bus_idx < 0:
+		return
+	if _demon_loop_active and not _demon_player.playing and _demon_pause_timer > 0.0:
+		_demon_pause_timer -= delta
+		if _demon_pause_timer <= 0.0 and _demon_loop_stream != null:
+			_play_demon_clip(_demon_loop_stream)
+		return
+
+	if not _demon_player.playing:
+		return
+
+	# Cambia aleatoriamente entre voz entendible con pitch variable/eco y ráfagas inentendibles.
+	_demon_garble_timer -= delta
+	if _demon_garble_timer <= 0.0:
+		_demon_garbled = not _demon_garbled if _rng.randf() < 0.65 else (_rng.randf() < 0.42)
+		_demon_garble_timer = _rng.randf_range(0.35, 0.95)
+
+	_demon_mod_timer -= delta
+	if _demon_mod_timer <= 0.0:
+		_demon_mod_timer = _rng.randf_range(0.12, 0.28)
+		var base_pitch: float = _rng.randf_range(0.54, 1.18) if _demon_garbled else _rng.randf_range(0.72, 1.02)
+		var player_pitch: float = _rng.randf_range(0.74, 1.12) if _demon_garbled else _rng.randf_range(0.84, 1.04)
+		_demon_player.pitch_scale = player_pitch
+		_apply_demon_fx_state(base_pitch, 1.0 if _demon_garbled else 0.22)
+
+
+func _apply_demon_fx_state(pitch_val: float, garble_amt: float) -> void:
+	if _demon_bus_idx < 0:
+		return
+	_demon_pitch_fx.pitch_scale = clampf(pitch_val, 0.5, 1.35)
+	_demon_distort_fx.drive = lerpf(0.18, 0.94, garble_amt)
+	_demon_distort_fx.pre_gain = lerpf(0.0, 9.0, garble_amt)
+	_demon_distort_fx.post_gain = lerpf(0.0, -6.5, garble_amt)
+	_demon_lp_fx.cutoff_hz = lerpf(5800.0, 480.0, garble_amt)
+
+
+func _play_current_queued_voice() -> void:
+	if _voice_index < 0 or _voice_index >= _voice_queue.size():
+		_voice_queue.clear()
+		_voice_index = -1
+		voice_queue_finished.emit()
+		return
+	_voice_player.stream = _voice_queue[_voice_index]
+	_voice_player.volume_db = -80.0 if muted else 2.0
+	_voice_player.pitch_scale = 1.0
+	_voice_player.play()
+	voice_clip_started.emit(_voice_index)
+
+
+func _on_voice_finished() -> void:
+	if _voice_queue.is_empty():
+		return
+	var expected_idx: int = _voice_index + 1
+	if expected_idx >= _voice_queue.size():
+		_voice_queue.clear()
+		_voice_index = -1
+		voice_queue_finished.emit()
+		return
+	if _voice_gap > 0.0:
+		await get_tree().create_timer(_voice_gap).timeout
+		if not is_inside_tree() or _voice_queue.is_empty():
+			return
+	_voice_index = expected_idx
+	_play_current_queued_voice()
+
+
+func play_beep(freq_a: float = 880.0, freq_b: float = 1175.0) -> void:
+	_active_sfx.append({
+		"type": "beep",
+		"duration": 0.19,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"freq_a": freq_a,
+		"freq_b": freq_b,
+		"amp": 0.18
+	})
+
+
+func play_step() -> void:
+	_active_sfx.append({
+		"type": "step",
+		"duration": 0.085,
+		"elapsed": 0.0,
+		"lp": 0.0,
+		"cutoff": _rng.randf_range(0.18, 0.28),
+		"amp": 0.22
+	})
+
+
+func play_hurt() -> void:
+	_active_sfx.append({
+		"type": "hurt",
+		"duration": 0.26,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"amp": 0.34
+	})
+
+
+func play_shoot() -> void:
+	_active_sfx.append({
+		"type": "shoot",
+		"duration": 0.13,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"amp": 0.18
+	})
+
+
+func play_phone_ring() -> void:
+	_active_sfx.append({
+		"type": "ring",
+		"duration": 0.78,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"vib_phase": 0.0,
+		"amp": 0.22
+	})
+
+
+func play_glass_shatter() -> void:
+	_active_sfx.append({
+		"type": "glass",
+		"duration": 0.44,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"prev_noise": 0.0,
+		"amp": 0.42
+	})
+
+
+func play_heal() -> void:
+	_active_sfx.append({
+		"type": "beep",
+		"duration": 0.22,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"freq_a": 480.0,
+		"freq_b": 720.0,
+		"amp": 0.16
+	})
+
+
+func play_heartbeat() -> void:
+	_active_sfx.append({
+		"type": "hurt",
+		"duration": 0.15,
+		"elapsed": 0.0,
+		"phase": 0.0,
+		"amp": 0.2
+	})
+
+
+func _create_generator_player(node_name: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = node_name
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = MIX_RATE
+	gen.buffer_length = BUFFER_SECONDS
+	player.stream = gen
+	return player
+
+
+func _fill_ambient_buffer() -> void:
+	var playback := _ambient_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if playback == null:
+		return
+	var avail: int = playback.get_frames_available()
+	if avail <= 0:
+		return
+
+	var frames := PackedVector2Array()
+	frames.resize(avail)
+
+	if _ambient_mode == AmbientMode.NONE or muted:
+		for i: int in avail:
+			frames[i] = Vector2.ZERO
+		playback.push_buffer(frames)
+		return
+
+	var inv_rate: float = 1.0 / MIX_RATE
+	for i: int in avail:
+		var sample: float = 0.0
+		if _ambient_mode == AmbientMode.BUS:
+			_ambient_phase_a = fmod(_ambient_phase_a + 46.0 * inv_rate, 1.0)
+			_ambient_phase_b = fmod(_ambient_phase_b + 6.5 * inv_rate, 1.0)
+			var saw: float = _ambient_phase_a * 2.0 - 1.0
+			var rattle: float = 0.85 + 0.15 * sin(_ambient_phase_b * TAU)
+			_ambient_lp_state = lerpf(_ambient_lp_state, saw * rattle, 0.08)
+			sample = _ambient_lp_state * 0.24
+		elif _ambient_mode == AmbientMode.STREET:
+			_ambient_phase_a = fmod(_ambient_phase_a + 52.0 * inv_rate, 1.0)
+			_ambient_phase_b = fmod(_ambient_phase_b + 0.22 * inv_rate, 1.0)
+			var wind_noise: float = _rng.randf_range(-1.0, 1.0)
+			_ambient_lp_state = lerpf(_ambient_lp_state, wind_noise, 0.025)
+			var hum: float = sin(_ambient_phase_a * TAU) * 0.06
+			var swell: float = 0.55 + 0.45 * sin(_ambient_phase_b * TAU)
+			sample = _ambient_lp_state * 0.22 * swell + hum
+		elif _ambient_mode == AmbientMode.HORROR:
+			_ambient_phase_a = fmod(_ambient_phase_a + 48.0 * inv_rate, 1.0)
+			_ambient_phase_b = fmod(_ambient_phase_b + (51.5 + _horror_intensity * 9.0) * inv_rate, 1.0)
+			var raw: float = (_ambient_phase_a * 2.0 - 1.0) * 0.5 + sin(_ambient_phase_b * TAU) * 0.5
+			_ambient_lp_state = lerpf(_ambient_lp_state, raw, 0.06 + _horror_intensity * 0.08)
+			sample = _ambient_lp_state * (0.14 + _horror_intensity * 0.18)
+		elif _ambient_mode == AmbientMode.FLUORESCENT:
+			# Zumbido eléctrico de tubos fluorescentes (60 Hz + armónico 120 Hz + chisporroteo leve).
+			_ambient_phase_a = fmod(_ambient_phase_a + 60.0 * inv_rate, 1.0)
+			_ambient_phase_b = fmod(_ambient_phase_b + 120.0 * inv_rate, 1.0)
+			var hum60: float = sin(_ambient_phase_a * TAU) * 0.52 + sin(_ambient_phase_b * TAU) * 0.34
+			var buzz_noise: float = _rng.randf_range(-1.0, 1.0) * (0.08 + _horror_intensity * 0.18)
+			_ambient_lp_state = lerpf(_ambient_lp_state, hum60 + buzz_noise, 0.18)
+			sample = _ambient_lp_state * 0.22
+		elif _ambient_mode == AmbientMode.SIREN:
+			_ambient_phase_b = fmod(_ambient_phase_b + 1.65 * inv_rate, 1.0)
+			var siren_f: float = 920.0 if _ambient_phase_b < 0.5 else 640.0
+			_ambient_phase_a = fmod(_ambient_phase_a + siren_f * inv_rate, 1.0)
+			var saw_s: float = _ambient_phase_a * 2.0 - 1.0
+			_ambient_lp_state = lerpf(_ambient_lp_state, saw_s, 0.22)
+			sample = _ambient_lp_state * 0.18
+		elif _ambient_mode == AmbientMode.EKG:
+			_ambient_phase_b = fmod(_ambient_phase_b + (1.0 / 1.28) * inv_rate, 1.0)
+			if _ambient_phase_b < 0.11:
+				_ambient_phase_a = fmod(_ambient_phase_a + 980.0 * inv_rate, 1.0)
+				var ekg_env: float = 1.0 - (_ambient_phase_b / 0.11)
+				sample = sin(_ambient_phase_a * TAU) * ekg_env * 0.16
+			else:
+				sample = 0.0
+		frames[i] = Vector2(sample, sample)
+
+	playback.push_buffer(frames)
+
+
+func _fill_sfx_buffer() -> void:
+	var playback := _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if playback == null:
+		return
+	var avail: int = playback.get_frames_available()
+	if avail <= 0:
+		return
+
+	var frames := PackedVector2Array()
+	frames.resize(avail)
+	if _active_sfx.is_empty() or muted:
+		for i: int in avail:
+			frames[i] = Vector2.ZERO
+		playback.push_buffer(frames)
+		return
+
+	var inv_rate: float = 1.0 / MIX_RATE
+	for i: int in avail:
+		var mix: float = 0.0
+		for s_idx: int in range(_active_sfx.size() - 1, -1, -1):
+			var sfx: Dictionary = _active_sfx[s_idx]
+			var t: float = float(sfx["elapsed"])
+			var dur: float = float(sfx["duration"])
+			if t >= dur:
+				_active_sfx.remove_at(s_idx)
+				continue
+			var env: float = 1.0 - (t / dur)
+			var val: float = 0.0
+			var kind: String = str(sfx["type"])
+			if kind == "beep":
+				var freq: float = float(sfx["freq_a"]) if t < 0.07 else float(sfx["freq_b"])
+				sfx["phase"] = fmod(float(sfx["phase"]) + freq * inv_rate, 1.0)
+				val = sin(float(sfx["phase"]) * TAU) * env * float(sfx["amp"])
+			elif kind == "step":
+				var n: float = _rng.randf_range(-1.0, 1.0)
+				var lp: float = lerpf(float(sfx["lp"]), n, float(sfx["cutoff"]))
+				sfx["lp"] = lp
+				val = lp * (env * env) * float(sfx["amp"])
+			elif kind == "hurt":
+				var h_freq: float = lerpf(185.0, 48.0, t / dur)
+				sfx["phase"] = fmod(float(sfx["phase"]) + h_freq * inv_rate, 1.0)
+				var saw_h: float = float(sfx["phase"]) * 2.0 - 1.0
+				val = saw_h * env * float(sfx["amp"])
+			elif kind == "shoot":
+				var s_freq: float = lerpf(540.0, 190.0, t / dur)
+				sfx["phase"] = fmod(float(sfx["phase"]) + s_freq * inv_rate, 1.0)
+				var tri_s: float = absf(float(sfx["phase"]) * 4.0 - 2.0) - 1.0
+				val = tri_s * env * float(sfx["amp"])
+			elif kind == "ring":
+				# Timbre retro de 4 tonos + zumbido grave de vibración.
+				var step_idx: int = mini(int(t / 0.11) % 4, 3)
+				var ring_freqs: PackedFloat32Array = PackedFloat32Array([1318.5, 1568.0, 1318.5, 1975.5])
+				var note_freq: float = ring_freqs[step_idx]
+				var pulse_gate: float = 1.0 if fmod(t, 0.42) < 0.34 else 0.15
+				sfx["phase"] = fmod(float(sfx["phase"]) + note_freq * inv_rate, 1.0)
+				sfx["vib_phase"] = fmod(float(sfx["vib_phase"]) + 92.0 * inv_rate, 1.0)
+				var tone: float = sin(float(sfx["phase"]) * TAU) * 0.75
+				var buzz: float = sin(float(sfx["vib_phase"]) * TAU) * 0.25
+				val = (tone + buzz) * pulse_gate * env * float(sfx["amp"])
+			elif kind == "glass":
+				# Estallido agudo de cristal + golpe seco grave.
+				var raw_n: float = _rng.randf_range(-1.0, 1.0)
+				var hp_n: float = raw_n - float(sfx["prev_noise"]) * 0.85
+				sfx["prev_noise"] = raw_n
+				var thud_f: float = lerpf(165.0, 38.0, minf(t / 0.18, 1.0))
+				sfx["phase"] = fmod(float(sfx["phase"]) + thud_f * inv_rate, 1.0)
+				var thud_env: float = maxf(0.0, 1.0 - t / 0.19)
+				var thud: float = sin(float(sfx["phase"]) * TAU) * thud_env * 0.55
+				val = (hp_n * 0.55 * env + thud) * float(sfx["amp"])
+			sfx["elapsed"] = t + inv_rate
+			mix += val
+		mix = clampf(mix, -0.85, 0.85)
+		frames[i] = Vector2(mix, mix)
+
+	playback.push_buffer(frames)
