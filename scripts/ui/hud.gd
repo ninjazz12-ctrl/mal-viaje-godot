@@ -225,6 +225,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					submit_ring_qte_input(pressed)
 					return
+				# Durante un QTE de agarre bloquea teclas de movimiento/salto (W/S/Espacio) para no escapar.
+				if ke.physical_keycode in [KEY_W, KEY_S, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SHIFT]:
+					get_viewport().set_input_as_handled()
+					return
 	if GameState.body == null or not GameState.body.simulation_active or get_tree().paused:
 		return
 	if event.is_action_pressed("cycle_target"):
@@ -545,7 +549,7 @@ func _build_achievement_banner() -> void:
 	add_child(_achievement_panel)
 
 
-func start_ring_qte(key_label: String, prompt_text: String, duration: float = 1.25) -> void:
+func start_ring_qte(key_label: String, prompt_text: String, duration: float = 1.25, screen_anchor: Vector2 = Vector2(0.5, 0.5)) -> void:
 	if _ring_qte_root == null:
 		return
 	_ring_qte_active = true
@@ -553,12 +557,31 @@ func start_ring_qte(key_label: String, prompt_text: String, duration: float = 1.
 	_ring_qte_elapsed = 0.0
 	_ring_qte_duration = maxf(duration, 0.45)
 	_ring_qte_result_timer = 0.0
+	_set_ring_qte_anchor(screen_anchor)
 	_ring_qte_prompt_label.text = prompt_text
 	_ring_qte_key_label.text = _ring_qte_target_key
 	_ring_qte_key_label.add_theme_color_override("font_color", Color.WHITE)
 	_ring_qte_result_label.visible = false
 	_ring_qte_root.visible = true
 	_ring_qte_canvas.queue_redraw()
+
+
+func _set_ring_qte_anchor(anchor_pos: Vector2) -> void:
+	var ax: float = clampf(anchor_pos.x, 0.16, 0.84)
+	var ay: float = clampf(anchor_pos.y, 0.24, 0.78)
+	for ctrl: Control in [_ring_qte_canvas, _ring_qte_key_label, _ring_qte_result_label]:
+		if ctrl != null:
+			ctrl.anchor_left = ax
+			ctrl.anchor_right = ax
+			ctrl.anchor_top = ay
+			ctrl.anchor_bottom = ay
+	if _ring_qte_prompt_label != null:
+		_ring_qte_prompt_label.anchor_left = 0.5
+		_ring_qte_prompt_label.anchor_right = 0.5
+		_ring_qte_prompt_label.anchor_top = 0.18
+		_ring_qte_prompt_label.anchor_bottom = 0.18
+		_ring_qte_prompt_label.offset_top = -18.0
+		_ring_qte_prompt_label.offset_bottom = 20.0
 
 
 func cancel_ring_qte() -> void:
@@ -624,12 +647,6 @@ func _keycode_to_qte_key(keycode: Key) -> String:
 			return "A"
 		KEY_D:
 			return "D"
-		KEY_W:
-			return "W"
-		KEY_S:
-			return "S"
-		KEY_SPACE:
-			return "ESPACIO"
 	return ""
 
 

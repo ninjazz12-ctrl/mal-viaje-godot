@@ -1,16 +1,43 @@
 extends Node3D
-## Acto 3: Viaje Astral (Inconsciente) — Pelea real contra ESSELYN con salto sobre la camilla,
-## animación en primera persona de agarre/ahorcamiento + Ring-Timing QTE y contraataques estilo Genshin/Silver Palace.
+## Acto 3: Viaje Astral (Inconsciente) — Monólogo interno inicial sin apuros,
+## pelea contra ESSELYN con salto sobre la camilla, agarre inescapable de 2 brazos con QTE sobre cada brazo y contraataques.
 
-enum RoomStage { SEMI_DEMON_ESCAPE, CHOKE_QTE, EMPTY_FOUR_WALLS, GAME_OVER }
+enum RoomStage { INTRO_MONOLOGUE, SEMI_DEMON_ESCAPE, CHOKE_QTE, EMPTY_FOUR_WALLS, GAME_OVER }
 
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
 const DEMON_CHASE_SPEED: float = 2.65
 const DEMON_LUNGE_SPEED: float = 6.2
 const DEMON_GRAB_DISTANCE: float = 1.38
-const DEMON_START_DELAY: float = 1.5
+const DEMON_START_DELAY: float = 0.85
 const REQUIRED_QTE_BREAKS: int = 2
 const QTE_KEY_POOL: PackedStringArray = ["E", "Q", "A", "D"]
+
+const INTRO_MONOLOGUE_LINES: Array[Dictionary] = [
+	{
+		"speaker": "Patrick",
+		"text": "\"¿Qué... qué pasó? No siento las piernas... siento que me están arrastrando por unas escaleras a oscuras...\"",
+		"reveal_room": false,
+		"is_demon": false
+	},
+	{
+		"speaker": "Patrick",
+		"text": "\"Creo que perdí la conciencia en casa de Aioria Mujer... pero el LSD no me deja apagar la mente.\"",
+		"reveal_room": false,
+		"is_demon": false
+	},
+	{
+		"speaker": "Patrick",
+		"text": "\"¿Dónde estoy ahora? Esta camilla... este cuarto... estoy atrapado dentro de mi propia cabeza. Y esa cosa frente a la puerta...\"",
+		"reveal_room": true,
+		"is_demon": false
+	},
+	{
+		"speaker": "Patrick",
+		"text": "\"Ya no es Angela. Es ESSELYN. La puerta está sellada: contraataca [Q] o záfate de sus dos brazos si te ahorca. ([Espacio] para saltar la camilla)\"",
+		"reveal_room": true,
+		"is_demon": true
+	}
+]
 
 @onready var player: CharacterBody3D = $Player
 @onready var hud: CanvasLayer = $HUD
@@ -35,7 +62,9 @@ const QTE_KEY_POOL: PackedStringArray = ["E", "Q", "A", "D"]
 @onready var wall_west: CSGBox3D = $RoomShell/WallWest
 @onready var wall_east: CSGBox3D = $RoomShell/WallEast
 
-var _stage: RoomStage = RoomStage.SEMI_DEMON_ESCAPE
+var _stage: RoomStage = RoomStage.INTRO_MONOLOGUE
+var _intro_index: int = 0
+var _room_revealed: bool = false
 var _elapsed: float = 0.0
 var _chase_delay_left: float = DEMON_START_DELAY
 var _demon_stun_timer: float = 0.0
@@ -44,13 +73,16 @@ var _shove_cooldown: float = 0.0
 var _transitioning: bool = false
 var _can_exit_empty_room: bool = false
 
-# Combate dinámico: telegrafiado de zarpazo + contraataque + agarre/ahorcamiento QTE
+# Combate dinámico: telegrafiado de zarpazo + contraataque + agarre inescapable de 2 brazos
 var _qte_breaks: int = 0
 var _door_unlocked: bool = false
 var _choke_hp: int = 3
-var _choke_step: int = 0
+var _choke_step: int = 0 # 1 = brazo izquierdo, 2 = brazo derecho
+var _left_arm_freed: bool = false
+var _right_arm_freed: bool = false
 var _choke_last_key: String = ""
 var _choke_squeeze_t: float = 0.0
+var _choke_fail_jolt: float = 0.0
 var _parry_cooldown: float = 3.8
 var _parry_windup_timer: float = 0.0
 var _lunge_timer: float = 0.0
@@ -60,6 +92,11 @@ var _camera_shake: float = 0.0
 var _choke_arms_rig: Node3D
 var _choke_arm_left: Node3D
 var _choke_arm_right: Node3D
+var _choke_arm_left_mat: StandardMaterial3D
+var _choke_arm_right_mat: StandardMaterial3D
+var _choke_arm_tween: Tween
+var _intro_dark_layer: CanvasLayer
+var _intro_dark_rect: ColorRect
 var _rng := RandomNumberGenerator.new()
 
 
@@ -68,22 +105,23 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	GameState.current_act = 3
 	GameState.room_loop_count = 1
-	GameState.trip_intensity = 0.24 if GameState.permanent_glitch_loop else 0.14
-
-	player.set_static_mode(false)
-	player.jump_enabled = true
-	player.jump_velocity = 6.6
-	player.head_bob_enabled = true
-	player.move_speed = 6.6
-	player.set_mouse_captured(true)
-	player.stepped.connect(_on_player_stepped)
+	GameState.trip_intensity = 0.14 if GameState.permanent_glitch_loop else 0.06
 
 	# Desactiva la malla cóncava enredosa del GLB y usa las cajas limpias saltables de FurnitureColliders.
 	_disable_collisions_recursive(cuarto_oscuro_props)
 
+	# Inicia en monólogo interno tranquilo para que el jugador lea sin ser perseguido de golpe.
+	player.set_static_mode(true, true)
+	player.jump_enabled = false
+	player.jump_velocity = 6.6
+	player.head_bob_enabled = true
+	player.move_speed = 6.6
+	player.stepped.connect(_on_player_stepped)
+
 	demon_nametag.display_name = "ESSELYN"
 	demon_nametag.set_tag_color(Color("#ff3b4a"))
 	_build_choke_arms_rig()
+	_build_intro_dark_layer()
 
 	door_area.body_entered.connect(_on_door_entered)
 	hud.menu_requested.connect(_return_to_menu)
@@ -95,44 +133,125 @@ func _ready() -> void:
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.stop_voice()
-		sm.start_horror_drone(0.48)
-		sm.start_demon_voice_loop(DEMON_VOICE_STREAM, -1.5)
+		sm.start_horror_drone(0.22)
 
-	hud.set_hands_mode("walk")
-	hud.set_objective(
-		"ACTO 3 (VIAJE ASTRAL): ¡Es ESSELYN! Contraataca [Q] o rompe su agarre para abrir la puerta.",
-		"WASD: Mover | [Espacio]: Saltar camilla | [Q]/Clic Der: Contraataque | Esc: Ratón"
-	)
-	hud.set_subtitle("Patrick", "\"¿Dónde estoy...? ¡Angela... ESSELYN! ¡La puerta está sellada! [Espacio] para saltar la camilla.\"", true)
+	hud.set_hands_mode("none")
+	hud.fade_overlay.modulate.a = 0.0
 	_start_looping_animation(semi_demon)
 	_sync_door_seal_visual()
-	await hud.fade_from_black(0.65)
+	_show_intro_monologue_step(0)
+
+
+func _build_intro_dark_layer() -> void:
+	# Capa negra debajo del HUD (layer 6 < HUD layer 10) para leer el monólogo inicial con claridad.
+	_intro_dark_layer = CanvasLayer.new()
+	_intro_dark_layer.name = "IntroDarkLayer"
+	_intro_dark_layer.layer = 6
+	add_child(_intro_dark_layer)
+
+	_intro_dark_rect = ColorRect.new()
+	_intro_dark_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_intro_dark_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_dark_rect.color = Color(0.0, 0.0, 0.0, 1.0)
+	_intro_dark_layer.add_child(_intro_dark_rect)
+
+
+func _show_intro_monologue_step(idx: int) -> void:
+	_intro_index = idx
+	if idx >= INTRO_MONOLOGUE_LINES.size():
+		_begin_fight_phase()
+		return
+
+	var beat: Dictionary = INTRO_MONOLOGUE_LINES[idx]
+	var reveal: bool = bool(beat.get("reveal_room", false))
+	if reveal and not _room_revealed:
+		_room_revealed = true
+		var sm: Node = get_node_or_null("/root/SoundManager")
+		if sm != null:
+			sm.start_horror_drone(0.45)
+			sm.start_demon_voice_loop(DEMON_VOICE_STREAM, -5.0)
+		GameState.trip_intensity = 0.22
+		if _intro_dark_rect != null:
+			var reveal_tw: Tween = create_tween()
+			reveal_tw.tween_property(_intro_dark_rect, "modulate:a", 0.0, 0.85)
+			reveal_tw.tween_callback(func() -> void:
+				if is_instance_valid(_intro_dark_layer):
+					_intro_dark_layer.visible = false
+			)
+
+	hud.set_subtitle(str(beat["speaker"]), str(beat["text"]), bool(beat.get("is_demon", false)))
+	var is_last: bool = idx == INTRO_MONOLOGUE_LINES.size() - 1
+	var prompt: String = "[E / CLIC] ¡ENFRENTAR A ESSELYN!" if is_last else "[E / CLIC] CONTINUAR (%d/%d)" % [idx + 1, INTRO_MONOLOGUE_LINES.size()]
+	hud.show_action_prompt(prompt, is_last)
+
+
+func _advance_intro_monologue() -> void:
+	if _stage != RoomStage.INTRO_MONOLOGUE or _transitioning:
+		return
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_beep(420.0, 560.0)
+	_show_intro_monologue_step(_intro_index + 1)
+
+
+func _begin_fight_phase() -> void:
+	if _stage != RoomStage.INTRO_MONOLOGUE:
+		return
+	_stage = RoomStage.SEMI_DEMON_ESCAPE
+	_chase_delay_left = DEMON_START_DELAY
+	if _intro_dark_layer != null:
+		_intro_dark_layer.visible = false
+	hud.fade_overlay.modulate.a = 0.0
+	hud.hide_action_prompt()
+
+	GameState.trip_intensity = 0.24 if GameState.permanent_glitch_loop else 0.16
+	player.set_static_mode(false)
+	player.jump_enabled = true
+	player.set_mouse_captured(true)
+	hud.set_hands_mode("walk")
+
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.start_horror_drone(0.52)
+		sm.start_demon_voice_loop(DEMON_VOICE_STREAM, -1.5)
+
+	hud.set_objective(
+		"ACTO 3 (VIAJE ASTRAL): Contraataca [Q] o záfate de ambos brazos para romper el sello.",
+		"WASD: Mover | [Espacio]: Saltar camilla | [Q]/Clic Der: Contraataque"
+	)
+	hud.set_subtitle("ESSELYN", "\"¡NO VAS A SALIR DE TU PROPIA MENTE, PATRICK!\"", true)
 
 
 func _build_choke_arms_rig() -> void:
-	# Brazos demoníacos montados en cámara para la animación en primera persona de ahorcamiento.
+	# Brazos demoníacos montados en cámara con materiales independientes para iluminar el brazo activo en cada QTE.
 	_choke_arms_rig = Node3D.new()
 	_choke_arms_rig.name = "ChokeArmsRig"
 	_choke_arms_rig.visible = false
 	player.camera.add_child(_choke_arms_rig)
 
-	var arm_mat := StandardMaterial3D.new()
-	arm_mat.albedo_color = Color(0.24, 0.08, 0.1, 1.0)
-	arm_mat.roughness = 0.55
-	arm_mat.emission_enabled = true
-	arm_mat.emission = Color(0.22, 0.01, 0.03, 1.0)
-	arm_mat.emission_energy_multiplier = 0.45
+	_choke_arm_left_mat = _make_choke_arm_mat()
+	_choke_arm_right_mat = _make_choke_arm_mat()
 
 	var claw_mat := StandardMaterial3D.new()
-	claw_mat.albedo_color = Color(0.06, 0.01, 0.02, 1.0)
+	claw_mat.albedo_color = Color(0.05, 0.01, 0.02, 1.0)
 	claw_mat.emission_enabled = true
-	claw_mat.emission = Color(0.7, 0.05, 0.1, 1.0)
-	claw_mat.emission_energy_multiplier = 0.5
+	claw_mat.emission = Color(0.8, 0.06, 0.12, 1.0)
+	claw_mat.emission_energy_multiplier = 0.75
 
-	_choke_arm_left = _create_choke_arm_side(-1.0, arm_mat, claw_mat)
-	_choke_arm_right = _create_choke_arm_side(1.0, arm_mat, claw_mat)
+	_choke_arm_left = _create_choke_arm_side(-1.0, _choke_arm_left_mat, claw_mat)
+	_choke_arm_right = _create_choke_arm_side(1.0, _choke_arm_right_mat, claw_mat)
 	_choke_arms_rig.add_child(_choke_arm_left)
 	_choke_arms_rig.add_child(_choke_arm_right)
+
+
+func _make_choke_arm_mat() -> StandardMaterial3D:
+	var arm_mat := StandardMaterial3D.new()
+	arm_mat.albedo_color = Color(0.24, 0.08, 0.1, 1.0)
+	arm_mat.roughness = 0.5
+	arm_mat.emission_enabled = true
+	arm_mat.emission = Color(0.26, 0.01, 0.03, 1.0)
+	arm_mat.emission_energy_multiplier = 0.45
+	return arm_mat
 
 
 func _create_choke_arm_side(side: float, arm_mat: StandardMaterial3D, claw_mat: StandardMaterial3D) -> Node3D:
@@ -141,28 +260,28 @@ func _create_choke_arm_side(side: float, arm_mat: StandardMaterial3D, claw_mat: 
 
 	var forearm := MeshInstance3D.new()
 	var arm_mesh := BoxMesh.new()
-	arm_mesh.size = Vector3(0.11, 0.11, 0.62)
+	arm_mesh.size = Vector3(0.12, 0.12, 0.68)
 	arm_mesh.material = arm_mat
 	forearm.mesh = arm_mesh
-	forearm.position = Vector3(0.0, 0.0, -0.25)
+	forearm.position = Vector3(0.0, 0.0, -0.26)
 	root_arm.add_child(forearm)
 
 	var palm := MeshInstance3D.new()
 	var palm_mesh := BoxMesh.new()
-	palm_mesh.size = Vector3(0.15, 0.14, 0.16)
+	palm_mesh.size = Vector3(0.16, 0.15, 0.18)
 	palm_mesh.material = arm_mat
 	palm.mesh = palm_mesh
-	palm.position = Vector3(-side * 0.05, 0.03, 0.06)
+	palm.position = Vector3(-side * 0.06, 0.03, 0.08)
 	root_arm.add_child(palm)
 
 	for f_idx: int in 4:
 		var finger := MeshInstance3D.new()
 		var f_mesh := BoxMesh.new()
-		f_mesh.size = Vector3(0.03, 0.028, 0.14)
+		f_mesh.size = Vector3(0.032, 0.03, 0.16)
 		f_mesh.material = claw_mat
 		finger.mesh = f_mesh
-		finger.position = Vector3(-side * 0.1, 0.08 - float(f_idx) * 0.035, 0.12)
-		finger.rotation.y = side * 0.55
+		finger.position = Vector3(-side * 0.11, 0.08 - float(f_idx) * 0.038, 0.14)
+		finger.rotation.y = side * 0.58
 		root_arm.add_child(finger)
 
 	return root_arm
@@ -174,6 +293,8 @@ func _process(delta: float) -> void:
 		_shove_cooldown = maxf(0.0, _shove_cooldown - delta)
 	if _grab_immunity_timer > 0.0:
 		_grab_immunity_timer = maxf(0.0, _grab_immunity_timer - delta)
+	if _choke_fail_jolt > 0.0:
+		_choke_fail_jolt = maxf(0.0, _choke_fail_jolt - delta * 2.8)
 
 	if demon_halo != null and semi_demon.visible:
 		demon_halo.rotate_y(delta * 2.2)
@@ -229,7 +350,6 @@ func _physics_process(delta: float) -> void:
 		semi_demon.rotation.z = sin(_elapsed * 18.0) * 0.06
 		return
 
-	# Fase de telegrafiado de zarpazo (ventana de Contraataque Perfecto estilo Silver Palace).
 	if _parry_windup_timer > 0.0:
 		_parry_windup_timer -= delta
 		semi_demon.velocity.x = lerpf(semi_demon.velocity.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
@@ -256,18 +376,15 @@ func _physics_process(delta: float) -> void:
 			_start_choke_qte()
 		return
 
-	# Al alcanzar a Patrick -> dispara la animación de agarre/ahorcamiento + Ring-Timing QTE (NO muerte instantánea injusta).
 	if dist <= DEMON_GRAB_DISTANCE and _grab_immunity_timer <= 0.0 and not player.is_dashing_invuln():
 		_start_choke_qte()
 		return
 
-	# Telegrafiar ataque especial cuando está a distancia media.
 	_parry_cooldown -= delta
 	if _parry_cooldown <= 0.0 and dist > 2.0 and dist < 6.8:
 		_begin_parry_telegraph()
 		return
 
-	# Persecución física con rodeo de obstáculos (camilla).
 	var dir: Vector3 = to_player / maxf(dist, 0.001)
 	if semi_demon.is_on_wall():
 		var side_vec := Vector3(-dir.z, 0.0, dir.x)
@@ -313,7 +430,6 @@ func _execute_perfect_parry() -> void:
 	hud.spawn_glitch_text("¡CONTRAATAQUE PERFECTO!", Color("#00ff47"))
 	_register_qte_break(1)
 
-	# Hit-stop cinematográfico breve (en tiempo real para que no se congele).
 	if DisplayServer.get_name() != "headless":
 		Engine.time_scale = 0.28
 		await get_tree().create_timer(0.18, true, false, true).timeout
@@ -325,12 +441,16 @@ func _start_choke_qte() -> void:
 		return
 	_stage = RoomStage.CHOKE_QTE
 	_choke_step = 1
+	_left_arm_freed = false
+	_right_arm_freed = false
 	_choke_squeeze_t = 0.0
+	_choke_fail_jolt = 0.0
 	_parry_windup_timer = 0.0
 	_lunge_timer = 0.0
 
-	# Congela movimiento y encara a ESSELYN frente a la cara de Patrick.
+	# Inmoviliza totalmente a Patrick (ni W/S ni Espacio pueden sacarlo; SOLO ganando el QTE de ambos brazos).
 	player.velocity = Vector3.ZERO
+	player.jump_enabled = false
 	player.set_static_mode(true, false)
 	hud.hide_action_prompt()
 	hud.set_hands_mode("none")
@@ -346,7 +466,16 @@ func _start_choke_qte() -> void:
 	semi_demon.look_at(Vector3(player.global_position.x, semi_demon.global_position.y, player.global_position.z), Vector3.UP)
 	player.camera.look_at(semi_demon.global_position + Vector3(0.0, 1.52, 0.0), Vector3.UP)
 
+	if _choke_arm_tween != null and _choke_arm_tween.is_valid():
+		_choke_arm_tween.kill()
+	_choke_arm_left.visible = true
+	_choke_arm_right.visible = true
+	_choke_arm_left.position = Vector3(-0.55, -0.42, -0.56)
+	_choke_arm_right.position = Vector3(0.55, -0.42, -0.56)
+	_choke_arm_left.rotation = Vector3(0.0, 0.0, 0.3)
+	_choke_arm_right.rotation = Vector3(0.0, 0.0, -0.3)
 	_choke_arms_rig.visible = true
+
 	GameState.trip_intensity = 0.68
 	hud.flash_damage(Color(1.0, 0.05, 0.1, 0.35))
 
@@ -355,16 +484,18 @@ func _start_choke_qte() -> void:
 		sm.play_hurt()
 		sm.play_demon_burst(DEMON_VOICE_STREAM, 1.4)
 
-	hud.set_subtitle("ESSELYN", "\"¡NO VAS A DESPERTAR, PATRICK! ¡QUÉDATE EN EL ABISMO!\"", true)
+	hud.set_subtitle("ESSELYN", "\"¡NO VAS A DESPERTAR! ¡QUÍTAME LOS DOS BRAZOS SI PUEDES!\"", true)
 	_launch_choke_ring_step(1)
 
 
 func _launch_choke_ring_step(step_num: int) -> void:
 	_choke_step = step_num
 	var next_key: String = _pick_qte_key()
-	var prompt: String = "¡ESSELYN TE AHORCA! PULSA [%s] EN LA ZONA VERDE" % next_key if step_num == 1 else "¡EMPUJA A ESSELYN! PULSA [%s] EN LA ZONA VERDE" % next_key
-	var duration: float = 1.45 if step_num == 1 else 1.28
-	hud.start_ring_qte(next_key, prompt, duration)
+	# Posiciona el anillo QTE directamente sobre el brazo izquierdo (paso 1) o derecho (paso 2).
+	var arm_anchor: Vector2 = Vector2(0.28, 0.58) if step_num == 1 else Vector2(0.72, 0.58)
+	var prompt: String = "¡BRAZO IZQUIERDO! PULSA [%s] CUANDO EL ANILLO ENTRE EN VERDE" % next_key if step_num == 1 else "¡BRAZO DERECHO! PULSA [%s] PARA SOLTARTE COMPLETAMENTE" % next_key
+	var duration: float = 1.48 if step_num == 1 else 1.32
+	hud.start_ring_qte(next_key, prompt, duration, arm_anchor)
 
 
 func _pick_qte_key() -> String:
@@ -379,17 +510,37 @@ func _pick_qte_key() -> String:
 
 func _update_choke_animation(delta: float) -> void:
 	_choke_squeeze_t += delta
-	var pulse: float = 0.5 + 0.5 * sin(_choke_squeeze_t * 11.0)
-	var squeeze: float = clampf(_choke_squeeze_t * 1.4, 0.0, 1.0)
-	var spread_x: float = lerpf(0.40, 0.17, squeeze) - pulse * 0.025
-	var arm_y: float = lerpf(-0.34, -0.14, squeeze) + pulse * 0.015
-	_choke_arm_left.position = Vector3(-spread_x, arm_y, -0.46)
-	_choke_arm_right.position = Vector3(spread_x, arm_y, -0.46)
-	_choke_arm_left.rotation.z = lerpf(0.25, -0.12, squeeze)
-	_choke_arm_right.rotation.z = lerpf(-0.25, 0.12, squeeze)
+	var pulse: float = 0.5 + 0.5 * sin(_choke_squeeze_t * 11.5)
+	var squeeze: float = clampf(_choke_squeeze_t * 1.5, 0.0, 1.0)
+	var jolt_in: float = _choke_fail_jolt * 0.07
+	var spread_x: float = lerpf(0.42, 0.18, squeeze) - pulse * 0.022 - jolt_in
+	var arm_y: float = lerpf(-0.34, -0.14, squeeze) + pulse * 0.015 + jolt_in * 0.4
 
-	player.camera.fov = lerpf(player.camera.fov, 54.0, clampf(delta * 6.0, 0.0, 1.0))
-	_camera_shake = maxf(_camera_shake, 0.25 + pulse * 0.22)
+	if not _left_arm_freed:
+		_choke_arm_left.position = _choke_arm_left.position.lerp(Vector3(-spread_x, arm_y, -0.45), clampf(delta * 12.0, 0.0, 1.0))
+		_choke_arm_left.rotation.z = lerpf(_choke_arm_left.rotation.z, -0.14 - jolt_in * 1.4, clampf(delta * 10.0, 0.0, 1.0))
+		_choke_arm_left_mat.emission_energy_multiplier = 1.6 + pulse * 0.9 if _choke_step == 1 else 0.45
+	if not _right_arm_freed:
+		_choke_arm_right.position = _choke_arm_right.position.lerp(Vector3(spread_x, arm_y, -0.45), clampf(delta * 12.0, 0.0, 1.0))
+		_choke_arm_right.rotation.z = lerpf(_choke_arm_right.rotation.z, 0.14 + jolt_in * 1.4, clampf(delta * 10.0, 0.0, 1.0))
+		_choke_arm_right_mat.emission_energy_multiplier = 1.6 + pulse * 0.9 if _choke_step == 2 else 0.45
+
+	var target_fov: float = 52.0 if not _left_arm_freed else 58.0
+	player.camera.fov = lerpf(player.camera.fov, target_fov, clampf(delta * 6.0, 0.0, 1.0))
+	_camera_shake = maxf(_camera_shake, 0.24 + pulse * 0.2 + _choke_fail_jolt * 0.45)
+
+
+func _animate_arm_break_away(arm_node: Node3D, side: float) -> void:
+	# Animación violenta de apartar el brazo demoníaco fuera del cuello de Patrick.
+	if _choke_arm_tween != null and _choke_arm_tween.is_valid():
+		_choke_arm_tween.kill()
+	_choke_arm_tween = create_tween()
+	_choke_arm_tween.set_parallel(true)
+	_choke_arm_tween.set_ease(Tween.EASE_OUT)
+	_choke_arm_tween.set_trans(Tween.TRANS_BACK)
+	_choke_arm_tween.tween_property(arm_node, "position", Vector3(side * 1.05, -0.62, -0.68), 0.28)
+	_choke_arm_tween.tween_property(arm_node, "rotation:z", -side * 1.15, 0.28)
+	_choke_arm_tween.tween_property(arm_node, "rotation:x", -0.45, 0.28)
 
 
 func _on_ring_qte_resolved(success: bool, perfect: bool) -> void:
@@ -399,25 +550,35 @@ func _on_ring_qte_resolved(success: bool, perfect: bool) -> void:
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if success:
 		if sm != null:
-			sm.play_beep(720.0, 1140.0)
-		_camera_shake = 0.45
+			sm.play_beep(720.0, 1160.0)
+			sm.play_hurt()
+		_camera_shake = 0.52
 		if _choke_step == 1:
-			# Paso 1 superado: Patrick aparta un brazo y pasa al remate de empuje.
-			_choke_arm_left.position.x = -0.58
-			hud.set_subtitle("Patrick", "\"¡Suéltame el cuello! ¡Un empujón más!\"", false)
-			await get_tree().create_timer(0.28).timeout
+			# Brazo izquierdo liberado: animación apartando el brazo izquierdo mientras el derecho sigue ahorcando.
+			_left_arm_freed = true
+			_animate_arm_break_away(_choke_arm_left, -1.0)
+			_spawn_impact_sparks(player.camera.global_position + (-player.camera.global_transform.basis.z * 0.7) - player.camera.global_transform.basis.x * 0.25, Color("#00ff47"))
+			hud.set_subtitle("Patrick", "\"¡Un brazo menos! ¡Ahora quítale el brazo derecho!\"", false)
+			await get_tree().create_timer(0.32).timeout
 			if not is_inside_tree() or _stage != RoomStage.CHOKE_QTE:
 				return
 			_launch_choke_ring_step(2)
 			return
 
-		# Paso 2 superado: ¡Se libera y estampa a ESSELYN hacia atrás!
+		# Brazo derecho liberado: ambos brazos apartados -> Patrick estampa a ESSELYN hacia atrás.
+		_right_arm_freed = true
+		_animate_arm_break_away(_choke_arm_right, 1.0)
+		_spawn_impact_sparks(player.camera.global_position + (-player.camera.global_transform.basis.z * 0.7) + player.camera.global_transform.basis.x * 0.25, Color("#00ff47"))
+		await get_tree().create_timer(0.24).timeout
+		if not is_inside_tree() or _stage != RoomStage.CHOKE_QTE:
+			return
 		_end_choke_and_resume(true, perfect)
 	else:
-		# Falló el timing: recibe daño real por ahogo y si llega a 0 HP muere.
+		# Si fallas, NO te suelta: te aprieta más fuerte, pierdes vida y repite el QTE en ese mismo brazo.
 		if sm != null:
 			sm.play_hurt()
-		hud.flash_damage(Color(1.0, 0.04, 0.08, 0.6))
+		hud.flash_damage(Color(1.0, 0.04, 0.08, 0.65))
+		_choke_fail_jolt = 1.0
 		_choke_hp -= 1
 		if GameState.body != null:
 			GameState.body.apply_trauma(BodySystem.Limb.TORSO, 24.0, 2.2, 0.0, 24.0)
@@ -427,13 +588,18 @@ func _on_ring_qte_resolved(success: bool, perfect: bool) -> void:
 			_stage = RoomStage.SEMI_DEMON_ESCAPE
 			_trigger_caught_game_over()
 			return
-		_end_choke_and_resume(false, false)
+		hud.set_subtitle("Patrick", "\"¡Agh!! ¡Me aprieta más fuerte! ¡Tengo que acertar el anillo en verde!\"", true)
+		var retry_step: int = _choke_step
+		await get_tree().create_timer(0.45).timeout
+		if not is_inside_tree() or _stage != RoomStage.CHOKE_QTE:
+			return
+		_launch_choke_ring_step(retry_step)
 
 
 func _end_choke_and_resume(escaped_cleanly: bool, perfect: bool) -> void:
 	_choke_arms_rig.visible = false
 	_stage = RoomStage.SEMI_DEMON_ESCAPE
-	_grab_immunity_timer = 2.4
+	_grab_immunity_timer = 2.6
 	GameState.trip_intensity = 0.24 if GameState.permanent_glitch_loop else 0.16
 
 	player.camera.fov = 68.0
@@ -448,17 +614,11 @@ func _end_choke_and_resume(escaped_cleanly: bool, perfect: bool) -> void:
 	away = away.normalized() if away.length_squared() > 0.001 else Vector3.FORWARD
 
 	if escaped_cleanly:
-		_demon_stun_timer = 3.2
+		_demon_stun_timer = 3.3
 		semi_demon.velocity = away * 9.5 + Vector3(0.0, 2.0, 0.0)
 		_spawn_impact_sparks(semi_demon.global_position + Vector3(0.0, 1.3, 0.0), Color("#00ff47"))
 		hud.trigger_punch(true)
-		_register_qte_break(2 if perfect else 1)
-		if not _door_unlocked:
-			hud.set_subtitle("Patrick", "\"¡Te aparté! ¡Un contraataque más para romper el sello de la puerta!\"", false)
-	else:
-		_demon_stun_timer = 1.2
-		semi_demon.velocity = away * 4.2
-		hud.set_subtitle("Patrick", "\"¡Cof, cof...! Casi me ahorca... ¡[F] para curar y [Espacio] para saltar la camilla!\"", true)
+		_register_qte_break(2 if perfect else 2)
 
 
 func _register_qte_break(points: int) -> void:
@@ -470,7 +630,7 @@ func _register_qte_break(points: int) -> void:
 		if sm != null:
 			sm.play_heal()
 		hud.show_body_toast("¡SELLO ROTO! Corre hacia la puerta", Color("#00ff47"))
-		hud.set_subtitle("Patrick", "\"¡El sello de la puerta se rompió! ¡Salta la camilla y sal de aquí!\"", false)
+		hud.set_subtitle("Patrick", "\"¡Me zafé de sus dos brazos y se rompió el sello! ¡Corre hacia la puerta!\"", false)
 	elif not _door_unlocked:
 		hud.show_body_toast("Sello de puerta: %d/%d contraataques" % [_qte_breaks, REQUIRED_QTE_BREAKS], Color("#ffd84d"))
 
@@ -511,6 +671,15 @@ func _spawn_impact_sparks(world_pos: Vector3, tint: Color) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _stage == RoomStage.INTRO_MONOLOGUE:
+		if event.is_action_pressed("interact"):
+			_advance_intro_monologue()
+		elif event is InputEventMouseButton:
+			var mb_intro := event as InputEventMouseButton
+			if mb_intro.pressed and mb_intro.button_index == MOUSE_BUTTON_LEFT:
+				_advance_intro_monologue()
+		return
+
 	if _stage == RoomStage.CHOKE_QTE:
 		return
 
@@ -533,7 +702,9 @@ func _handle_counter_or_dash() -> void:
 
 
 func _on_contextual_action() -> void:
-	if _stage == RoomStage.GAME_OVER:
+	if _stage == RoomStage.INTRO_MONOLOGUE:
+		_advance_intro_monologue()
+	elif _stage == RoomStage.GAME_OVER:
 		_retry_act3()
 	elif _stage == RoomStage.SEMI_DEMON_ESCAPE and _parry_windup_timer > 0.0:
 		_execute_perfect_parry()
@@ -553,7 +724,7 @@ func _on_door_entered(body: Node3D) -> void:
 	if body != player or _stage != RoomStage.SEMI_DEMON_ESCAPE or _transitioning:
 		return
 	if not _door_unlocked:
-		hud.show_body_toast("Puerta sellada — contraataca [Q] o rompe el agarre (%d/%d)" % [_qte_breaks, REQUIRED_QTE_BREAKS], Color("#ff4d5a"))
+		hud.show_body_toast("Puerta sellada — contraataca [Q] o záfate de ESSELYN (%d/%d)" % [_qte_breaks, REQUIRED_QTE_BREAKS], Color("#ff4d5a"))
 		var sm: Node = get_node_or_null("/root/SoundManager")
 		if sm != null:
 			sm.play_beep(220.0, 160.0)
@@ -771,6 +942,7 @@ func _return_to_menu() -> void:
 	Engine.time_scale = 1.0
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
+		sm.stop_voice()
 		sm.stop_demon_voice()
 	GameState.trip_intensity = 0.28 if GameState.permanent_glitch_loop else 0.0
 	GameState.go_to_menu()

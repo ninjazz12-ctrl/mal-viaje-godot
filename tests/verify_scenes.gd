@@ -387,14 +387,18 @@ func _test_act1_flow() -> void:
 	var room3: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
 	root.add_child(room3)
 	await process_frame
+	assert(room3._stage == room3.RoomStage.INTRO_MONOLOGUE and room3.player.static_mode, "Acto 3 debe iniciar en monólogo interno tranquilo antes de la persecución")
 	assert(room3.semi_demon.visible and room3.door_node.visible, "Al despertar debe haber ESSELYN y puerta")
 	assert(room3.semi_demon is CharacterBody3D, "ESSELYN en Acto 3 debe tener colisión CharacterBody3D")
-	assert(room3.player.jump_enabled, "En Acto 3 Patrick debe poder saltar obstáculos como la camilla")
 	assert(room3.demon_nametag.display_name == "ESSELYN", "El nametag del Acto 3 debe mostrar ESSELYN")
 	assert(room3.semi_demon.get_node_or_null("ZombieModel") != null, "Acto 3 SemiDemon debe usar ZombieModel")
 	assert(room3.room_props.get_node_or_null("CuartoOscuroProps") != null, "Acto 3 RoomProps debe usar CuartoOscuroProps")
 	var zombie_ap := room3.semi_demon.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	assert(zombie_ap != null and zombie_ap.is_playing(), "ZombieModel debe reproducir su animación al iniciar Acto 3")
+	# Avanza el monólogo completo y valida que recién ahí empieza la pelea y el salto.
+	for _m: int in room3.INTRO_MONOLOGUE_LINES.size():
+		room3._advance_intro_monologue()
+	assert(room3._stage == room3.RoomStage.SEMI_DEMON_ESCAPE and not room3.player.static_mode and room3.player.jump_enabled, "Tras terminar el monólogo debe empezar la pelea con movimiento y salto")
 	# Prueba: ni Player ni ESSELYN spawnean atascados y ambos se mueven libremente en el cuarto.
 	await physics_frame
 	await physics_frame
@@ -410,16 +414,28 @@ func _test_act1_flow() -> void:
 		await physics_frame
 	var d_after: float = room3.semi_demon.global_position.distance_to(room3.player.global_position)
 	assert(d_after < d_start - 0.5, "ESSELYN debe poder acercarse libremente hacia Patrick sin quedar atascada")
-	# Prueba: animación de ahorcamiento + Ring-Timing QTE de 2 pasos desbloquea la puerta.
+	# Prueba: animación de ahorcamiento inescapable (S/Espacio no sacan, fallar repite sin soltar, acertar ambos brazos libera).
 	room3._start_choke_qte()
 	assert(room3._stage == room3.RoomStage.CHOKE_QTE and room3._choke_arms_rig.visible and room3.hud.is_ring_qte_active(), "El agarre debe mostrar los brazos ahorcando y el Ring-Timing QTE")
+	assert(room3.player.static_mode and not room3.player.jump_enabled, "Durante el ahorcamiento no se debe poder caminar ni saltar")
+	assert(room3.hud._keycode_to_qte_key(KEY_S) == "" and room3.hud._keycode_to_qte_key(KEY_SPACE) == "", "S y Espacio no deben cancelar ni resolver el QTE")
+	assert(room3.hud._ring_qte_canvas.anchor_left < 0.4, "El QTE del brazo izquierdo debe aparecer sobre el brazo izquierdo")
+	# Fallar una vez NO debe soltar a Patrick, sino apretarlo y reintentar el mismo brazo.
+	room3.hud._ring_qte_elapsed = 0.05
+	assert(not room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Pulsar fuera de zona verde debe fallar")
+	assert(room3._stage == room3.RoomStage.CHOKE_QTE and room3._choke_hp == 2, "Fallar el QTE no debe liberar a Patrick, debe seguir atrapado")
+	await room3.get_tree().create_timer(0.55).timeout
+	assert(room3.hud.is_ring_qte_active() and room3._choke_step == 1, "Tras fallar debe reintentar el QTE en el mismo brazo izquierdo")
+	# Ahora acierta brazo izquierdo -> pasa al brazo derecho.
 	room3.hud._ring_qte_elapsed = room3.hud._ring_qte_duration * 0.70
-	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 1 del Ring-Timing QTE debe aceptarse en zona verde")
-	await room3.get_tree().create_timer(0.35).timeout
-	assert(room3.hud.is_ring_qte_active() and room3._choke_step == 2, "Debe avanzar al paso 2 del QTE de ahorcamiento")
+	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 1 (brazo izquierdo) debe aceptarse en zona verde")
+	assert(room3._left_arm_freed and not room3._right_arm_freed, "Debe liberarse el brazo izquierdo mientras el derecho sigue sujetando")
+	await room3.get_tree().create_timer(0.40).timeout
+	assert(room3.hud.is_ring_qte_active() and room3._choke_step == 2 and room3.hud._ring_qte_canvas.anchor_left > 0.6, "Paso 2 debe aparecer sobre el brazo derecho")
 	room3.hud._ring_qte_elapsed = room3.hud._ring_qte_duration * 0.70
-	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 2 del Ring-Timing QTE debe liberar a Patrick")
-	assert(room3._stage == room3.RoomStage.SEMI_DEMON_ESCAPE and not room3._choke_arms_rig.visible and room3._door_unlocked, "Superar el QTE de ahorcamiento debe soltar a Patrick y desbloquear la puerta")
+	assert(room3.hud.submit_ring_qte_input(room3.hud._ring_qte_target_key), "Paso 2 (brazo derecho) debe liberar a Patrick")
+	await room3.get_tree().create_timer(0.32).timeout
+	assert(room3._stage == room3.RoomStage.SEMI_DEMON_ESCAPE and not room3._choke_arms_rig.visible and room3._door_unlocked, "Soltarse de ambos brazos debe liberar a Patrick y desbloquear la puerta")
 	room3._enter_empty_room()
 	await room3.get_tree().create_timer(0.35).timeout
 	assert(not room3.semi_demon.visible and not room3.door_node.visible and not room3.room_props.visible, "El otro cuarto debe quedar vacío con solo 4 paredes")
