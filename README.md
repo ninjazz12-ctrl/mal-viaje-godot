@@ -20,14 +20,18 @@ El proyecto abarca la historia completa de Patrick a lo largo de **7 actos**, co
 
 ## Cómo ejecutar y probar el juego
 
-### 1. Desde el Editor de Godot (recomendado para desarrollo)
+### 1. Acceso rápido en Windows (doble clic)
+- **`Jugar.bat`**: abre el juego directamente con doble clic (requiere Godot 4 instalado).
+- **`ProbarTests.bat`**: ejecuta la suite de pruebas automáticas headless y muestra el resultado en consola.
+
+### 2. Desde el Editor de Godot (recomendado para desarrollo)
 1. Abre Godot 4 y haz clic en **Importar** seleccionando `project.godot`.
 2. Pulsa **`F5`** para ejecutar el proyecto completo desde el menú principal (`res://scenes/main_menu.tscn`).
    - El menú principal incluye **accesos directos a cada acto** (`Acto 2` a `Acto 7` y `Zona 1: Cuarto de Ojos`) para probar cualquier sección directamente sin recorrer toda la historia.
 3. Pulsa **`F6`** para ejecutar únicamente la escena que tengas abierta en ese momento.
 
-### 2. Desde la terminal (CLI)
-Con `godot` disponible en el `PATH`:
+### 3. Desde la terminal (CLI)
+Con `godot` / `godot_console` disponible en el `PATH`:
 
 ```powershell
 # Ejecutar el juego completo
@@ -35,9 +39,12 @@ godot --path .
 
 # Ejecutar una escena específica directamente
 godot --path . res://scenes/acts/act5_boss.tscn
+
+# Exportar ejecutable standalone (.exe) para compartir con amigos sin Godot
+godot_console --headless --path . --export-release "Windows Desktop" builds/MalPresentimientoEssel.exe
 ```
 
-### 3. Pruebas automáticas (headless)
+### 4. Pruebas automáticas (headless)
 El proyecto incluye un script de verificación automatizada en [`tests/verify_scenes.gd`](tests/verify_scenes.gd) que valida sin interfaz gráfica:
 - Estado global (`GameState`) y persistencia en `user://endings.cfg`.
 - Sistema anatómico (`BodySystem`: fracturas, sangrado, vendas, férulas, calmantes, Gatorade y zonas objetivo).
