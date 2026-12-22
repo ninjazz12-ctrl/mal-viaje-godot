@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=38 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act2_house.gd" id="1_act2_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
@@ -102,6 +102,37 @@ size = Vector2(0.16, 0.11)
 [sub_resource type="BoxMesh" id="BoxMesh_phone3d"]
 size = Vector3(0.16, 0.3, 0.04)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_essel_hair"]
+albedo_color = Color(0.09, 0.09, 0.11, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_essel_coat"]
+albedo_color = Color(0.12, 0.24, 0.22, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dark_aura"]
+transparency = 1
+albedo_color = Color(0.04, 0.01, 0.06, 0.72)
+emission_enabled = true
+emission = Color(0.45, 0.02, 0.12, 1)
+emission_energy_multiplier = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_distortion"]
+albedo_color = Color(0.02, 0.02, 0.03, 1)
+emission_enabled = true
+emission = Color(0.88, 0.05, 0.12, 1)
+emission_energy_multiplier = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_justin_hair"]
+albedo_color = Color(0.18, 0.13, 0.09, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_justin_hoodie"]
+albedo_color = Color(0.24, 0.28, 0.38, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blood_face"]
+albedo_color = Color(0.65, 0.02, 0.04, 1)
+emission_enabled = true
+emission = Color(0.42, 0.01, 0.02, 1)
+emission_energy_multiplier = 0.65
+
 [node name="Act2House" type="Node3D"]
 script = ExtResource("1_act2_script")
 
@@ -139,6 +170,11 @@ material = SubResource("StandardMaterial3D_wall")
 [node name="RightWall" type="CSGBox3D" parent="RoomGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2.05, 0)
 size = Vector3(0.2, 4.2, 10)
+material = SubResource("StandardMaterial3D_wall")
+
+[node name="SouthWall" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 4.5)
+size = Vector3(10, 4.2, 0.2)
 material = SubResource("StandardMaterial3D_wall")
 
 [node name="WindowLeft" type="CSGBox3D" parent="RoomGeometry"]
@@ -324,6 +360,151 @@ material = SubResource("StandardMaterial3D_aioria_outfit")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.82, 0)
 display_name = "Aioria Mujer"
 
+[node name="EsselVisual" type="Node3D" parent="."]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -2.2, 0, -1.25)
+
+[node name="Head" type="CSGBox3D" parent="EsselVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, 0)
+size = Vector3(0.52, 0.48, 0.48)
+material = SubResource("StandardMaterial3D_skin")
+
+[node name="EyeL" type="CSGBox3D" parent="EsselVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.26, 0.24)
+size = Vector3(0.1, 0.1, 0.03)
+material = SubResource("StandardMaterial3D_essel_hair")
+
+[node name="EyeR" type="CSGBox3D" parent="EsselVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.26, 0.24)
+size = Vector3(0.1, 0.1, 0.03)
+material = SubResource("StandardMaterial3D_essel_hair")
+
+[node name="HairTop" type="CSGBox3D" parent="EsselVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.02)
+size = Vector3(0.56, 0.16, 0.52)
+material = SubResource("StandardMaterial3D_essel_hair")
+
+[node name="Torso" type="CSGCylinder3D" parent="EsselVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0)
+radius = 0.32
+height = 0.68
+cone = true
+sides = 5
+material = SubResource("StandardMaterial3D_essel_coat")
+
+[node name="DarkAura" type="Node3D" parent="EsselVisual"]
+visible = false
+
+[node name="AuraRingLow" type="CSGTorus3D" parent="EsselVisual/DarkAura"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+inner_radius = 0.45
+outer_radius = 0.68
+sides = 10
+ring_sides = 5
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="AuraRingMid" type="CSGTorus3D" parent="EsselVisual/DarkAura"]
+transform = Transform3D(0.95, 0.31, 0, -0.31, 0.95, 0, 0, 0, 1, 0, 1.1, 0)
+inner_radius = 0.48
+outer_radius = 0.72
+sides = 10
+ring_sides = 5
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="AuraPillarL" type="CSGBox3D" parent="EsselVisual/DarkAura"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, 0.95, -0.1)
+size = Vector3(0.24, 1.85, 0.34)
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="AuraPillarR" type="CSGBox3D" parent="EsselVisual/DarkAura"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, 0.95, -0.1)
+size = Vector3(0.24, 1.85, 0.34)
+material = SubResource("StandardMaterial3D_dark_aura")
+
+[node name="DistortedFace" type="Node3D" parent="EsselVisual"]
+visible = false
+
+[node name="TwistEyeL" type="CSGBox3D" parent="EsselVisual/DistortedFace"]
+transform = Transform3D(0.92, -0.39, 0, 0.39, 0.92, 0, 0, 0, 1, -0.12, 1.28, 0.255)
+size = Vector3(0.14, 0.2, 0.04)
+material = SubResource("StandardMaterial3D_distortion")
+
+[node name="TwistEyeR" type="CSGBox3D" parent="EsselVisual/DistortedFace"]
+transform = Transform3D(0.92, 0.39, 0, -0.39, 0.92, 0, 0, 0, 1, 0.12, 1.26, 0.255)
+size = Vector3(0.14, 0.2, 0.04)
+material = SubResource("StandardMaterial3D_distortion")
+
+[node name="GapingMouth" type="CSGBox3D" parent="EsselVisual/DistortedFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.07, 0.255)
+size = Vector3(0.24, 0.16, 0.04)
+material = SubResource("StandardMaterial3D_distortion")
+
+[node name="Nametag3D" parent="EsselVisual" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+display_name = "Essel"
+
+[node name="JustinVisual" type="Node3D" parent="."]
+transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, 2.15, 0, -1.1)
+
+[node name="Head" type="CSGBox3D" parent="JustinVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+size = Vector3(0.52, 0.48, 0.48)
+material = SubResource("StandardMaterial3D_skin")
+
+[node name="EyeL" type="CSGBox3D" parent="JustinVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.22, 0.24)
+size = Vector3(0.1, 0.1, 0.03)
+material = SubResource("StandardMaterial3D_justin_hair")
+
+[node name="EyeR" type="CSGBox3D" parent="JustinVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.22, 0.24)
+size = Vector3(0.1, 0.1, 0.03)
+material = SubResource("StandardMaterial3D_justin_hair")
+
+[node name="HairTop" type="CSGBox3D" parent="JustinVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.46, -0.02)
+size = Vector3(0.56, 0.16, 0.52)
+material = SubResource("StandardMaterial3D_justin_hair")
+
+[node name="Torso" type="CSGCylinder3D" parent="JustinVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+radius = 0.31
+height = 0.64
+cone = true
+sides = 5
+material = SubResource("StandardMaterial3D_justin_hoodie")
+
+[node name="BloodFace" type="Node3D" parent="JustinVisual"]
+visible = false
+
+[node name="ForeheadPool" type="CSGBox3D" parent="JustinVisual/BloodFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.39, 0.25)
+size = Vector3(0.46, 0.12, 0.04)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="StreakL" type="CSGBox3D" parent="JustinVisual/BloodFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.18, 0.255)
+size = Vector3(0.11, 0.38, 0.03)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="StreakR" type="CSGBox3D" parent="JustinVisual/BloodFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 1.17, 0.255)
+size = Vector3(0.11, 0.4, 0.03)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="NoseStreak" type="CSGBox3D" parent="JustinVisual/BloodFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0.256)
+size = Vector3(0.08, 0.34, 0.03)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="ChinDrip" type="CSGBox3D" parent="JustinVisual/BloodFace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.94, 0.255)
+size = Vector3(0.32, 0.12, 0.035)
+material = SubResource("StandardMaterial3D_blood_face")
+
+[node name="Nametag3D" parent="JustinVisual" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.88, 0)
+display_name = "Justin"
+
 [node name="Phone3D" type="MeshInstance3D" parent="."]
 visible = false
 mesh = SubResource("BoxMesh_phone3d")
@@ -333,7 +514,7 @@ surface_material_override/0 = SubResource("StandardMaterial3D_phone3d")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 1.4)
 head_bob_enabled = false
 static_mode = true
-static_look_yaw_limit_deg = 42.0
-static_look_pitch_limit_deg = 20.0
+static_look_yaw_limit_deg = 74.0
+static_look_pitch_limit_deg = 22.0
 
 [node name="HUD" parent="." instance=ExtResource("3_hud")]

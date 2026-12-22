@@ -165,6 +165,7 @@ func _test_scenes_instantiate() -> void:
 		"res://scenes/acts/act1_bus.tscn",
 		"res://scenes/acts/act1_streets.tscn",
 		"res://scenes/acts/act2_house.tscn",
+		"res://scenes/acts/act2_5_containment.tscn",
 		"res://scenes/acts/act3_room.tscn",
 		"res://scenes/acts/act4_backrooms.tscn",
 		"res://scenes/acts/act4_eyes_room.tscn",
@@ -304,10 +305,14 @@ func _test_act1_flow() -> void:
 	assert(house.player.static_mode, "En Acto 2 Player debe iniciar en modo estático")
 	assert(house.get_node("AngelaVisual/Nametag3D").display_name == "Angela", "Debe mostrar nametag de Angela")
 	assert(house.get_node("AioriaVisual/Nametag3D").display_name == "Aioria Mujer", "Debe mostrar nametag de Aioria Mujer")
+	assert(house.get_node_or_null("EsselVisual") != null and house.get_node_or_null("JustinVisual") != null, "Acto 2 debe incluir a Essel y Justin")
+	assert(not house.essel_dark_aura.visible and not house.justin_blood_face.visible, "Auras y sangre de Justin inician ocultas")
 	house._take_first_dose()
 	assert(not house.lsd_tab_1.visible and house.hud.dose_popup.visible, "Debe mostrarse sprite de LSD al tomar 1ra dosis")
 	house._start_psychosis_phone()
-	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible, "La psicosis debe abrir el teléfono corrupto")
+	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible and house.essel_dark_aura.visible, "La psicosis debe activar auras oscuras en Essel y el teléfono corrupto")
+	await house.get_tree().create_timer(1.2).timeout
+	assert(house.justin_blood_face.visible, "Tras escalar la paranoia debe aparecer la visión de sangre en el rostro de Justin")
 	house._throw_phone_at_wall()
 	assert(not house.hud.phone_panel.visible and house.phone_3d.visible, "Al lanzar teléfono debe ocultarse UI y volar Phone3D")
 	house._start_npc_fight()
@@ -316,6 +321,19 @@ func _test_act1_flow() -> void:
 		house._punch_npc()
 	assert(not house.hud.hands_layer.visible, "Tras el último golpe se pone todo negro y oculta las manos")
 	house.queue_free()
+	await process_frame
+
+	var contain: Node3D = (load("res://scenes/acts/act2_5_containment.tscn") as PackedScene).instantiate()
+	root.add_child(contain)
+	await process_frame
+	assert(contain.get_node_or_null("Tendedero") != null and not contain.ss_police.visible, "Acto 2B debe tener tendedero y policía oculta al inicio")
+	contain._trigger_tendedero_crash()
+	assert(contain._stage == contain.ContainmentStage.RESTRAINED_TWO and contain.hud.center_meter.visible, "Chocar contra el tendedero debe activar contención por dos figuras")
+	contain._trigger_police_arrival()
+	assert(contain.ss_police.visible and contain._stage == contain.ContainmentStage.POLICE_ARRIVAL, "A las 11 PM debe aparecer el tercer cambiaforma (policía)")
+	contain._start_stairs_descent()
+	assert(contain._stage == contain.ContainmentStage.STAIRS_DESCENT, "Debe iniciar el descenso por las escaleras oscuras")
+	contain.queue_free()
 	await process_frame
 
 	var room3: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
@@ -383,6 +401,7 @@ func _test_act1_flow() -> void:
 	root.add_child(boss)
 	await process_frame
 	assert(boss.hud.boss_panel.visible and is_equal_approx(root.get_node("GameState").boss_hp, 100.0), "Acto 5 debe iniciar BossPanel con ESSEL al 100%")
+	assert(boss.get_node_or_null("EsselBoss/WeaponAnchor/MorningstarMace") != null, "Acto 5 debe equipar a ESSEL con la maza 3D Morningstar")
 	assert(boss.get_node_or_null("ArenaShell/Ceiling") != null, "Acto 5 debe tener techo para no ver el vacío arriba")
 	boss.boss_node.global_position = boss.player.global_position + Vector3(0.0, 0.0, -2.0)
 	root.get_node("GameState").body.set_target_zone(BodySystem.TargetZone.LEGS)
@@ -426,10 +445,17 @@ func _test_act1_flow() -> void:
 	root.add_child(doom)
 	await process_frame
 	assert(doom._demons.size() == 8 and not doom.victory_layer.visible, "Acto 7 DOOM debe instanciar 8 demonios y ocultar victoria al inicio")
+	assert(doom._weapon_models_3d.size() == 5 and not doom.weapon_sprite.visible, "Acto 7 debe montar los 5 modelos 3D de armas en primera persona")
 	assert(doom.get_node_or_null("StreetGeometry/EnviroGranViaNorth") != null and doom.get_node_or_null("StreetGeometry/EnviroGranViaSouth") != null, "Acto 7 debe repetir el entorno de la calle")
 	var first_demon: Node3D = doom._demons[0]["node"]
 	doom.player.look_at(Vector3(first_demon.global_position.x, doom.player.global_position.y, first_demon.global_position.z), Vector3.UP)
 	doom.player.camera.rotation.x = -0.04
+	doom._switch_weapon(4)
+	var ammo_melee: int = doom._ammo
+	doom._fire_weapon()
+	assert(doom._ammo == ammo_melee, "La maza 3D cuerpo a cuerpo no debe consumir balas")
+	doom._switch_weapon(1)
+	doom._fire_timer = 0.0
 	var hp_before: float = float(doom._demons[0]["hp"])
 	var ammo_before: int = doom._ammo
 	doom._fire_weapon()

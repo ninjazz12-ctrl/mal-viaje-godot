@@ -1,0 +1,353 @@
+[gd_scene load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://scripts/acts/act2_5_containment.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+
+[sub_resource type="Environment" id="Environment_containment"]
+background_mode = 1
+background_color = Color(0.02, 0.022, 0.03, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.18, 0.2, 0.26, 1)
+ambient_light_energy = 0.45
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.02, 0.02, 0.03, 1)
+fog_density = 0.075
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.16, 0.15, 0.14, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.24, 0.23, 0.22, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stair"]
+albedo_color = Color(0.12, 0.12, 0.14, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metal_post"]
+albedo_color = Color(0.22, 0.24, 0.26, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sheet_a"]
+albedo_color = Color(0.76, 0.78, 0.8, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sheet_b"]
+albedo_color = Color(0.46, 0.5, 0.56, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shadow_body"]
+albedo_color = Color(0.03, 0.02, 0.04, 1)
+emission_enabled = true
+emission = Color(0.14, 0.01, 0.04, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shadow_eye"]
+albedo_color = Color(1, 0.18, 0.22, 1)
+emission_enabled = true
+emission = Color(1, 0.12, 0.18, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tendedero"]
+size = Vector3(6.4, 2.4, 1.5)
+
+[node name="Act25Containment" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_containment")
+
+[node name="PatioLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0.4)
+light_color = Color(0.95, 0.88, 0.68, 1)
+light_energy = 1.25
+omni_range = 10.0
+
+[node name="SirenLightRed" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2.8, 2.0)
+light_color = Color(1, 0.12, 0.16, 1)
+light_energy = 0.0
+omni_range = 11.0
+
+[node name="SirenLightBlue" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 2.8, 2.0)
+light_color = Color(0.16, 0.45, 1, 1)
+light_energy = 0.0
+omni_range = 11.0
+
+[node name="Structure" type="Node3D" parent="."]
+
+[node name="FloorPatio" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -1.5)
+use_collision = true
+size = Vector3(7, 0.2, 10)
+material = SubResource("StandardMaterial3D_floor")
+
+[node name="CeilingPatio" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -1.5)
+size = Vector3(7, 0.2, 10)
+material = SubResource("StandardMaterial3D_wall")
+
+[node name="WallLeft" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4, -0.4, -8)
+use_collision = true
+size = Vector3(0.3, 13.0, 25.0)
+material = SubResource("StandardMaterial3D_wall")
+
+[node name="WallRight" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, -0.4, -8)
+use_collision = true
+size = Vector3(0.3, 13.0, 25.0)
+material = SubResource("StandardMaterial3D_wall")
+
+[node name="WallBack" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 3.45)
+use_collision = true
+size = Vector3(7, 3.8, 0.3)
+material = SubResource("StandardMaterial3D_wall")
+
+[node name="StairCeiling" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 0.906, 0.423, 0, -0.423, 0.906, 0, 0.8, -12.8)
+size = Vector3(7, 0.2, 16)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="EndAbyssWall" type="CSGBox3D" parent="Structure"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.5, -20.2)
+use_collision = true
+size = Vector3(7.2, 8.0, 0.4)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Stairwell" type="Node3D" parent="Structure"]
+
+[node name="Step0" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, -6.9)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step1" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.74, -7.85)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step2" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.16, -8.8)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step3" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.58, -9.75)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step4" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.0, -10.7)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step5" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.42, -11.65)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step6" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.84, -12.6)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step7" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.26, -13.55)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step8" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.68, -14.5)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step9" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.1, -15.45)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step10" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.52, -16.4)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step11" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.94, -17.35)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step12" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5.36, -18.3)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.0)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Step13" type="CSGBox3D" parent="Structure/Stairwell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5.78, -19.25)
+use_collision = true
+size = Vector3(6.6, 0.44, 1.4)
+material = SubResource("StandardMaterial3D_stair")
+
+[node name="Tendedero" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.6)
+
+[node name="PostL" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 1.1, 0)
+size = Vector3(0.08, 2.2, 0.08)
+material = SubResource("StandardMaterial3D_metal_post")
+
+[node name="PostR" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 1.1, 0)
+size = Vector3(0.08, 2.2, 0.08)
+material = SubResource("StandardMaterial3D_metal_post")
+
+[node name="WireTop" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
+size = Vector3(5.4, 0.03, 0.03)
+material = SubResource("StandardMaterial3D_metal_post")
+
+[node name="WireMid" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0.14)
+size = Vector3(5.4, 0.03, 0.03)
+material = SubResource("StandardMaterial3D_metal_post")
+
+[node name="Sheet1" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 1.35, 0)
+size = Vector3(0.85, 1.25, 0.04)
+material = SubResource("StandardMaterial3D_sheet_a")
+
+[node name="Sheet2" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 1.3, 0.14)
+size = Vector3(0.9, 1.15, 0.04)
+material = SubResource("StandardMaterial3D_sheet_b")
+
+[node name="Sheet3" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 1.38, 0)
+size = Vector3(0.8, 1.22, 0.04)
+material = SubResource("StandardMaterial3D_sheet_a")
+
+[node name="Sheet4" type="CSGBox3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 1.26, 0.14)
+size = Vector3(0.76, 1.05, 0.04)
+material = SubResource("StandardMaterial3D_sheet_b")
+
+[node name="TendederoArea" type="Area3D" parent="Tendedero"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Tendedero/TendederoArea"]
+shape = SubResource("BoxShape3D_tendedero")
+
+[node name="ContainmentFigures" type="Node3D" parent="."]
+
+[node name="Shapeshifter1" type="Node3D" parent="ContainmentFigures"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0, -3.4)
+
+[node name="Torso" type="CSGCylinder3D" parent="ContainmentFigures/Shapeshifter1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+radius = 0.36
+height = 1.9
+cone = true
+sides = 6
+material = SubResource("StandardMaterial3D_shadow_body")
+
+[node name="Head" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+size = Vector3(0.46, 0.56, 0.44)
+material = SubResource("StandardMaterial3D_shadow_body")
+
+[node name="EyeL" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.88, 0.23)
+size = Vector3(0.11, 0.08, 0.04)
+material = SubResource("StandardMaterial3D_shadow_eye")
+
+[node name="EyeR" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.88, 0.23)
+size = Vector3(0.11, 0.08, 0.04)
+material = SubResource("StandardMaterial3D_shadow_eye")
+
+[node name="Nametag3D" parent="ContainmentFigures/Shapeshifter1" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+display_name = "CAMBIAFORMA (¿Essel?)"
+name_color = Color(1, 0.25, 0.32, 1)
+
+[node name="Shapeshifter2" type="Node3D" parent="ContainmentFigures"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0, 0, -3.4)
+
+[node name="Torso" type="CSGCylinder3D" parent="ContainmentFigures/Shapeshifter2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+radius = 0.36
+height = 1.9
+cone = true
+sides = 6
+material = SubResource("StandardMaterial3D_shadow_body")
+
+[node name="Head" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+size = Vector3(0.46, 0.56, 0.44)
+material = SubResource("StandardMaterial3D_shadow_body")
+
+[node name="EyeL" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.88, 0.23)
+size = Vector3(0.11, 0.08, 0.04)
+material = SubResource("StandardMaterial3D_shadow_eye")
+
+[node name="EyeR" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.88, 0.23)
+size = Vector3(0.11, 0.08, 0.04)
+material = SubResource("StandardMaterial3D_shadow_eye")
+
+[node name="Nametag3D" parent="ContainmentFigures/Shapeshifter2" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+display_name = "CAMBIAFORMA"
+name_color = Color(1, 0.25, 0.32, 1)
+
+[node name="ShapeshifterPolice" type="Node3D" parent="ContainmentFigures"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.4)
+
+[node name="Torso" type="CSGCylinder3D" parent="ContainmentFigures/ShapeshifterPolice"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 0)
+radius = 0.38
+height = 1.96
+cone = true
+sides = 6
+material = SubResource("StandardMaterial3D_shadow_body")
+
+[node name="Head" type="CSGBox3D" parent="ContainmentFigures/ShapeshifterPolice"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+size = Vector3(0.48, 0.58, 0.44)
+material = SubResource("StandardMaterial3D_shadow_body")
+
+[node name="EyeL" type="CSGBox3D" parent="ContainmentFigures/ShapeshifterPolice"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.94, 0.23)
+size = Vector3(0.12, 0.09, 0.04)
+material = SubResource("StandardMaterial3D_shadow_eye")
+
+[node name="EyeR" type="CSGBox3D" parent="ContainmentFigures/ShapeshifterPolice"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.94, 0.23)
+size = Vector3(0.12, 0.09, 0.04)
+material = SubResource("StandardMaterial3D_shadow_eye")
+
+[node name="Nametag3D" parent="ContainmentFigures/ShapeshifterPolice" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.42, 0)
+display_name = "POLICÍA (CAMBIAFORMA)"
+name_color = Color(1, 0.3, 0.4, 1)
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2.4)
+capture_mouse_on_ready = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

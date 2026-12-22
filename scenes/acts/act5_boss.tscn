@@ -1,9 +1,10 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act5_boss.gd" id="1_boss_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/EYES/ACTO LUEGO DEL HOSPITAL ASSETS 3D/ARMAS/weapon boss fight_morningstar_mace.glb" id="5_mace"]
 
 [sub_resource type="Environment" id="Environment_boss"]
 background_mode = 1
@@ -175,6 +176,12 @@ material = SubResource("StandardMaterial3D_boss_flesh")
 transform = Transform3D(0.96, 0, -0.28, 0, 1, 0, 0.28, 0, 0.96, 0.82, 1.95, -0.28)
 size = Vector3(0.24, 1.15, 0.24)
 material = SubResource("StandardMaterial3D_boss_flesh")
+
+[node name="WeaponAnchor" type="Node3D" parent="EsselBoss"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.96, 1.48, -0.42)
+
+[node name="MorningstarMace" parent="EsselBoss/WeaponAnchor" instance=ExtResource("5_mace")]
+transform = Transform3D(0.0176, -0.0032, 0.0021, 0.0038, 0.0145, -0.0099, 0.0001, 0.0101, 0.0149, 0, 0.15, -0.22)
 
 [node name="EyeL" type="CSGBox3D" parent="EsselBoss"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 2.82, -0.32)

@@ -10,6 +10,19 @@ const WOLF_SCENE: PackedScene = preload("res://assets/3d/cry_wolf.glb")
 const SPIDER_SCENE: PackedScene = preload("res://assets/3d/cage_spider.glb")
 const NAMETAG_SCENE: PackedScene = preload("res://scenes/ui/nametag_3d.tscn")
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
+const MACE_SCENE: PackedScene = preload("res://assets/3d/EYES/ACTO LUEGO DEL HOSPITAL ASSETS 3D/ARMAS/weapon boss fight_morningstar_mace.glb")
+const GLOCK_SCENE: PackedScene = preload("res://assets/3d/weapons/glock.glb")
+const SAWED_OFF_SCENE: PackedScene = preload("res://assets/3d/weapons/shotgun_sawed_off.glb")
+const PUMP_SHOTGUN_SCENE: PackedScene = preload("res://assets/3d/weapons/shotgun_pump.glb")
+const M16_SCENE: PackedScene = preload("res://assets/3d/weapons/m16.glb")
+
+const WEAPON_SPECS: Array[Dictionary] = [
+	{"id": "glock", "label": "GLOCK [1]", "scene": GLOCK_SCENE, "cd": 0.22, "dmg": 48.0, "cost": 1, "range": 42.0, "melee": false, "offset": Vector3(0.22, -0.17, -0.36), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "shotgun_sawed_off", "label": "RECORTADA [2]", "scene": SAWED_OFF_SCENE, "cd": 0.40, "dmg": 75.0, "cost": 1, "range": 38.0, "melee": false, "offset": Vector3(0.21, -0.18, -0.39), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "shotgun_pump", "label": "ESCOPETA [3]", "scene": PUMP_SHOTGUN_SCENE, "cd": 0.52, "dmg": 98.0, "cost": 1, "range": 40.0, "melee": false, "offset": Vector3(0.21, -0.19, -0.44), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "m16", "label": "M16 [4]", "scene": M16_SCENE, "cd": 0.15, "dmg": 42.0, "cost": 1, "range": 48.0, "melee": false, "offset": Vector3(0.22, -0.19, -0.44), "rot_deg": Vector3(0.0, 2.0, 0.0), "scale": Vector3.ONE},
+	{"id": "mace", "label": "MAZA [5]", "scene": MACE_SCENE, "cd": 0.45, "dmg": 115.0, "cost": 0, "range": 3.8, "melee": true, "offset": Vector3(0.32, -0.36, -0.52), "rot_deg": Vector3(-22.0, 8.0, 12.0), "scale": Vector3(0.0085, 0.0085, 0.0085)}
+]
 
 # Lista modular de encuentros: cambia o añade tus modelos 3D futuros aquí.
 const ENEMY_SPAWNS: Array[Dictionary] = [
@@ -63,6 +76,10 @@ var _in_belongings_zone: bool = false
 var _reached_house: bool = false
 var _demons: Array[Dictionary] = []
 var _weapon_base_pos: Vector2 = Vector2.ZERO
+var _weapon_idx: int = 1
+var _weapon_rig_3d: Node3D
+var _weapon_models_3d: Array[Node3D] = []
+var _muzzle_light_3d: OmniLight3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -97,7 +114,8 @@ func _ready() -> void:
 	victory_layer.visible = false
 
 	_weapon_base_pos = weapon_root.position
-	weapon_sprite.texture = _build_retro_shotgun_texture()
+	weapon_sprite.visible = false
+	_setup_3d_weapons()
 	_spawn_demons()
 	_refresh_doom_hud()
 
@@ -108,10 +126,47 @@ func _ready() -> void:
 
 	hud.set_objective(
 		"ACTO 7 (DOOM): ¡Dispara a los demonios y llega a la Casa de Aioria Mujer!",
-		"WASD: Moverse | Clic Izq / [Espacio]: Disparar | [E]: Recoger | Esc: Ratón"
+		"WASD: Moverse | Clic Izq / [Espacio]: Disparar/Golpear | 1-5 / Q: Cambiar Arma | [E]: Recoger"
 	)
 	hud.set_subtitle("Patrick", "\"¡Me arranqué las correas! Tengo que abrirme paso hasta la casa de Aioria Mujer y recuperar mis cosas.\"")
 	await hud.fade_from_black(0.45)
+
+
+func _setup_3d_weapons() -> void:
+	_weapon_rig_3d = Node3D.new()
+	_weapon_rig_3d.name = "WeaponRig3D"
+	player.camera.add_child(_weapon_rig_3d)
+
+	_muzzle_light_3d = OmniLight3D.new()
+	_muzzle_light_3d.light_color = Color(1.0, 0.78, 0.35, 1.0)
+	_muzzle_light_3d.light_energy = 0.0
+	_muzzle_light_3d.omni_range = 6.5
+	_muzzle_light_3d.position = Vector3(0.22, -0.1, -0.85)
+	_weapon_rig_3d.add_child(_muzzle_light_3d)
+
+	_weapon_models_3d.clear()
+	for spec: Dictionary in WEAPON_SPECS:
+		var holder := Node3D.new()
+		holder.position = spec["offset"]
+		holder.rotation_degrees = spec["rot_deg"]
+		var inst := (spec["scene"] as PackedScene).instantiate() as Node3D
+		inst.scale = spec["scale"]
+		holder.add_child(inst)
+		holder.visible = false
+		_weapon_rig_3d.add_child(holder)
+		_weapon_models_3d.append(holder)
+
+	_switch_weapon(1)
+
+
+func _switch_weapon(new_idx: int) -> void:
+	if _weapon_models_3d.is_empty():
+		return
+	_weapon_idx = posmod(new_idx, WEAPON_SPECS.size())
+	for i: int in _weapon_models_3d.size():
+		_weapon_models_3d[i].visible = (i == _weapon_idx)
+	_recoil_kick = 0.35
+	_refresh_doom_hud()
 
 
 func _connect_street_pickups() -> void:
@@ -204,6 +259,8 @@ func _process(delta: float) -> void:
 		_flash_timer -= delta
 		if _flash_timer <= 0.0:
 			muzzle_flash.visible = false
+			if _muzzle_light_3d != null:
+				_muzzle_light_3d.light_energy = 0.0
 	_recoil_kick = lerpf(_recoil_kick, 0.0, clampf(delta * 14.0, 0.0, 1.0))
 
 	for area: Node in $Pickups.get_children():
@@ -241,7 +298,18 @@ func _update_weapon_sway() -> void:
 	var sway_x: float = cos(_elapsed * 8.5) * 14.0 * walk_amt
 	var sway_y: float = absf(sin(_elapsed * 8.5)) * 12.0 * walk_amt
 	weapon_root.position = _weapon_base_pos + Vector2(sway_x, sway_y + _recoil_kick * 38.0)
-	weapon_sprite.scale = Vector2.ONE * (1.0 + _recoil_kick * 0.14)
+
+	if _weapon_rig_3d != null:
+		var is_melee: bool = bool(WEAPON_SPECS[_weapon_idx]["melee"])
+		_weapon_rig_3d.position = Vector3(
+			cos(_elapsed * 8.5) * 0.012 * walk_amt,
+			absf(sin(_elapsed * 8.5)) * 0.012 * walk_amt,
+			0.0 if is_melee else _recoil_kick * 0.075
+		)
+		if is_melee:
+			_weapon_rig_3d.rotation = Vector3(-_recoil_kick * 1.15, _recoil_kick * 0.38, _recoil_kick * 0.55)
+		else:
+			_weapon_rig_3d.rotation = Vector3(_recoil_kick * 0.16, 0.0, 0.0)
 
 
 func _update_demons(delta: float) -> void:
@@ -298,14 +366,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		_collect_belongings()
 		return
 
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			if ke.keycode >= KEY_1 and ke.keycode <= KEY_5:
+				_switch_weapon(ke.keycode - KEY_1)
+				return
+			elif ke.keycode == KEY_Q:
+				_switch_weapon(_weapon_idx + 1)
+				return
+
 	var wants_fire: bool = false
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-				player.set_mouse_captured(true)
-			else:
-				wants_fire = true
+		if mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_switch_weapon(_weapon_idx + 1)
+				return
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_switch_weapon(_weapon_idx - 1)
+				return
+			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+					player.set_mouse_captured(true)
+				else:
+					wants_fire = true
 	elif event.is_action_pressed("ui_accept") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_CTRL):
 		wants_fire = true
 
@@ -314,27 +399,38 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _fire_weapon() -> void:
-	if _stage != DoomStage.FIGHTING or _fire_timer > 0.0 or _ammo <= 0:
+	var spec: Dictionary = WEAPON_SPECS[_weapon_idx]
+	var ammo_cost: int = int(spec["cost"])
+	var is_melee: bool = bool(spec["melee"])
+	var max_range: float = float(spec["range"])
+	var base_dmg: float = float(spec["dmg"])
+	if _stage != DoomStage.FIGHTING or _fire_timer > 0.0 or (ammo_cost > 0 and _ammo < ammo_cost):
 		return
-	_fire_timer = FIRE_COOLDOWN
-	_ammo -= 1
+	_fire_timer = float(spec["cd"])
+	_ammo -= ammo_cost
 	_flash_timer = 0.075
 	_recoil_kick = 1.0
-	muzzle_flash.visible = true
+	if not is_melee:
+		muzzle_flash.visible = true
+		if _muzzle_light_3d != null:
+			_muzzle_light_3d.light_energy = 4.2
 	_refresh_doom_hud()
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
-		sm.play_shoot()
+		if is_melee:
+			sm.play_step()
+		else:
+			sm.play_shoot()
 
 	# Retroceso breve de cámara estilo DOOM
-	player.camera.rotation.x = clampf(player.camera.rotation.x + 0.032, deg_to_rad(-80.0), deg_to_rad(80.0))
+	player.camera.rotation.x = clampf(player.camera.rotation.x + (0.015 if is_melee else 0.032), deg_to_rad(-80.0), deg_to_rad(80.0))
 
 	# Hitscan estilo DOOM sobre cápsula cilíndrica (no falla a quemarropa ni por altura de mira)
 	var cam_origin: Vector3 = player.camera.global_position
 	var cam_fwd: Vector3 = -player.camera.global_transform.basis.z.normalized()
 	var best_idx: int = -1
-	var best_dist: float = SHOT_RANGE
+	var best_dist: float = max_range
 
 	for i: int in _demons.size():
 		var d: Dictionary = _demons[i]
@@ -343,25 +439,25 @@ func _fire_weapon() -> void:
 		var center: Vector3 = (d["node"] as Node3D).global_position + Vector3(0.0, 1.05, 0.0)
 		var to_d: Vector3 = center - cam_origin
 		var along: float = to_d.dot(cam_fwd)
-		if along < 0.25 or along > SHOT_RANGE:
+		if along < 0.25 or along > max_range:
 			continue
 		var closest_pt: Vector3 = cam_origin + cam_fwd * along
 		var radial_offset: Vector3 = center - closest_pt
 		var lat_dist: float = Vector2(radial_offset.x, radial_offset.z).length()
 		var vert_ok: bool = absf(radial_offset.y) <= 1.45
-		var hit_radius: float = 0.9 + along * 0.045
+		var hit_radius: float = (1.15 if is_melee else 0.9) + along * 0.045
 		if vert_ok and lat_dist <= hit_radius and along < best_dist:
 			best_dist = along
 			best_idx = i
 
 	if best_idx >= 0:
-		_hit_demon(best_idx, cam_fwd, best_dist)
+		_hit_demon(best_idx, cam_fwd, best_dist, base_dmg, max_range)
 
 
-func _hit_demon(idx: int, shot_dir: Vector3, dist: float) -> void:
+func _hit_demon(idx: int, shot_dir: Vector3, dist: float, base_dmg: float = 75.0, max_range: float = SHOT_RANGE) -> void:
 	var d: Dictionary = _demons[idx]
-	var falloff: float = clampf(1.0 - (dist / (SHOT_RANGE * 1.35)), 0.45, 1.0)
-	var dmg: float = 75.0 * falloff
+	var falloff: float = clampf(1.0 - (dist / (max_range * 1.35)), 0.45, 1.0)
+	var dmg: float = base_dmg * falloff
 	d["hp"] = float(d["hp"]) - dmg
 	d["aggro"] = true
 	d["hit_flash"] = 0.22
@@ -452,8 +548,9 @@ func _collect_belongings() -> void:
 
 
 func _refresh_doom_hud() -> void:
+	var w_label: String = str(WEAPON_SPECS[_weapon_idx]["label"])
 	hp_label.text = "SALUD: %d%%" % _hp
-	ammo_label.text = "CARTUCHOS: %d" % _ammo
+	ammo_label.text = "%s | BALAS: %d" % [w_label, _ammo]
 	kills_label.text = "DEMONIOS: %d/%d" % [_kills, _demons.size()]
 
 

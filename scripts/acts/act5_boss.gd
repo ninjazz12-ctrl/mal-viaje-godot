@@ -25,6 +25,7 @@ const ORB_HIT_RADIUS: float = 0.9
 @onready var boss_torso: MeshInstance3D = $EsselBoss/Torso
 @onready var boss_head: CSGBox3D = $EsselBoss/Head
 @onready var boss_halo: CSGTorus3D = $EsselBoss/BrokenHalo
+@onready var weapon_anchor: Node3D = $EsselBoss/WeaponAnchor
 @onready var orb_template: MeshInstance3D = $OrbTemplate
 @onready var projectiles_node: Node3D = $Projectiles
 
@@ -254,6 +255,7 @@ func _update_fighting(delta: float) -> void:
 	if _lunge_windup > 0.0:
 		_lunge_windup -= delta
 		boss_node.rotation.z = sin(_elapsed * 32.0) * 0.12
+		weapon_anchor.rotation.x = lerpf(weapon_anchor.rotation.x, 0.85, clampf(delta * 10.0, 0.0, 1.0))
 		if _lunge_windup <= 0.0:
 			_lunge_active = 0.52
 			var d := (target_xz - boss_node.global_position)
@@ -267,6 +269,7 @@ func _update_fighting(delta: float) -> void:
 
 	if _lunge_active > 0.0:
 		_lunge_active -= delta
+		weapon_anchor.rotation.x = lerpf(weapon_anchor.rotation.x, -1.25, clampf(delta * 18.0, 0.0, 1.0))
 		boss_node.global_position += _lunge_dir * (11.5 * speed_factor * delta)
 		_clamp_boss_to_arena()
 		if boss_node.global_position.distance_to(target_xz) <= 1.55:
@@ -284,6 +287,7 @@ func _update_fighting(delta: float) -> void:
 		_damage_player("ESSEL", "\"¡MÍRAME! ¡SOY LO QUE CREASTE!\"", false)
 
 	boss_node.position.y = absf(sin(_elapsed * 6.5)) * 0.18
+	weapon_anchor.rotation.x = lerpf(weapon_anchor.rotation.x, sin(_elapsed * 4.5) * 0.18, clampf(delta * 8.0, 0.0, 1.0))
 
 	_orb_cooldown -= delta
 	if _orb_cooldown <= 0.0:
