@@ -118,6 +118,13 @@ var _hands_bob_t: float = 0.0
 var _hands_walk_amount: float = 0.0
 var _hands_tilt_rad: float = 0.0
 var _hands_tremble: float = 0.0
+var _meter_base_offset_left: float = -210.0
+var _meter_base_offset_right: float = 210.0
+var _meter_base_offset_top: float = 104.0
+var _achievement_panel: PanelContainer
+var _achievement_title: Label
+var _achievement_desc: Label
+var _achievement_tween: Tween
 var _normal_subtitle_style: StyleBoxFlat
 var _demon_subtitle_style: StyleBoxFlat
 var _normal_phone_style: StyleBoxFlat
@@ -129,6 +136,10 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	_cache_styles()
+	_meter_base_offset_left = center_meter.offset_left
+	_meter_base_offset_right = center_meter.offset_right
+	_meter_base_offset_top = center_meter.offset_top
+	_build_achievement_banner()
 
 	menu_button.focus_mode = Control.FOCUS_NONE
 	options_button.focus_mode = Control.FOCUS_NONE
@@ -400,20 +411,116 @@ func set_screen_cracks(alpha: float) -> void:
 
 func show_balance_meter(title: String = "EQUILIBRIO DE PIZZAS (A / D)") -> void:
 	meter_title_label.text = title
+	meter_title_label.add_theme_color_override("font_color", Color.WHITE)
 	balance_track.visible = true
 	qte_player_bar.visible = false
 	qte_police_box.visible = false
 	center_meter.visible = true
-	update_balance_meter(0.0)
+	update_balance_meter(0.0, 0.0)
 
 
-func update_balance_meter(normalized_value: float) -> void:
+func update_balance_meter(normalized_value: float, danger_level: float = 0.0) -> void:
 	# normalized_value en [-1.0, 1.0]: mueve la aguja dentro de BalanceTrack.
 	var clamped: float = clampf(normalized_value, -1.0, 1.0)
 	var track_w: float = maxf(balance_track.size.x, 320.0)
 	var needle_w: float = balance_needle.size.x
 	var center_x: float = (track_w - needle_w) * 0.5
 	balance_needle.position.x = center_x + clamped * (track_w * 0.45)
+
+	var abs_v: float = absf(clamped)
+	if abs_v >= 0.72:
+		balance_needle.color = Color("#ff3545")
+	elif abs_v >= 0.42:
+		balance_needle.color = Color("#ffd147")
+	else:
+		balance_needle.color = Color("#00ff47")
+
+	var shake_mag: float = clampf(danger_level, 0.0, 1.0) * 6.0 + (4.5 if abs_v >= 0.72 else 0.0)
+	if shake_mag > 0.35:
+		var jx: float = _rng.randf_range(-shake_mag, shake_mag)
+		var jy: float = _rng.randf_range(-shake_mag * 0.5, shake_mag * 0.5)
+		center_meter.offset_left = _meter_base_offset_left + jx
+		center_meter.offset_right = _meter_base_offset_right + jx
+		center_meter.offset_top = _meter_base_offset_top + jy
+	else:
+		center_meter.offset_left = _meter_base_offset_left
+		center_meter.offset_right = _meter_base_offset_right
+		center_meter.offset_top = _meter_base_offset_top
+
+
+func set_balance_meter_title(title: String, color: Color = Color.WHITE) -> void:
+	meter_title_label.text = title
+	meter_title_label.add_theme_color_override("font_color", color)
+
+
+func show_achievement_unlocked(title: String, desc: String) -> void:
+	if _achievement_panel == null:
+		return
+	_achievement_title.text = "★ LOGRO OCULTO: %s ★" % title
+	_achievement_desc.text = desc
+	_achievement_panel.visible = true
+	_achievement_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_achievement_panel.offset_top = -12.0
+	_achievement_panel.offset_bottom = 78.0
+	if _achievement_tween != null and _achievement_tween.is_valid():
+		_achievement_tween.kill()
+	_achievement_tween = create_tween()
+	_achievement_tween.set_parallel(true)
+	_achievement_tween.tween_property(_achievement_panel, "modulate:a", 1.0, 0.25)
+	_achievement_tween.tween_property(_achievement_panel, "offset_top", 22.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_achievement_tween.tween_property(_achievement_panel, "offset_bottom", 112.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_achievement_tween.chain().tween_interval(3.0)
+	_achievement_tween.chain().tween_property(_achievement_panel, "modulate:a", 0.0, 0.45)
+	_achievement_tween.chain().tween_callback(func() -> void:
+		if is_instance_valid(_achievement_panel):
+			_achievement_panel.visible = false
+	)
+
+
+func _build_achievement_banner() -> void:
+	_achievement_panel = PanelContainer.new()
+	_achievement_panel.name = "AchievementBanner"
+	_achievement_panel.visible = false
+	_achievement_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_achievement_panel.anchor_left = 0.5
+	_achievement_panel.anchor_right = 0.5
+	_achievement_panel.offset_left = -260.0
+	_achievement_panel.offset_right = 260.0
+	_achievement_panel.offset_top = 22.0
+	_achievement_panel.offset_bottom = 112.0
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.04, 0.02, 0.96)
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color("#ffd84d")
+	style.content_margin_left = 18.0
+	style.content_margin_top = 12.0
+	style.content_margin_right = 18.0
+	style.content_margin_bottom = 12.0
+	_achievement_panel.add_theme_stylebox_override("panel", style)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 4)
+	_achievement_panel.add_child(vbox)
+
+	_achievement_title = Label.new()
+	_achievement_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_achievement_title.add_theme_color_override("font_color", Color("#ffd84d"))
+	_achievement_title.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(_achievement_title)
+
+	_achievement_desc = Label.new()
+	_achievement_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_achievement_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_achievement_desc.add_theme_color_override("font_color", Color(0.92, 0.96, 0.9, 0.95))
+	_achievement_desc.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(_achievement_desc)
+
+	add_child(_achievement_panel)
 
 
 func show_qte_meter(title: String = "FORCEJEO PARA LIBERARTE", show_police: bool = true) -> void:

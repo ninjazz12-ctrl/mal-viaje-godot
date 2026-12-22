@@ -38,18 +38,25 @@ func _test_game_state() -> void:
 	var had_backup: bool = backup.load(gs.ENDINGS_SAVE_PATH) == OK
 	gs.unlock_ending(3)
 	assert(gs.is_ending_unlocked(3), "Final 3 debe marcarse como desbloqueado")
+	gs.unlock_achievement("pizza_god")
+	assert(gs.is_achievement_unlocked("pizza_god"), "Logro oculto pizza_god debe marcarse como desbloqueado")
 
 	var gs_reload: Node = (load("res://scripts/game_state.gd") as GDScript).new()
 	gs_reload.load_endings()
 	assert(gs_reload.is_ending_unlocked(3), "Final 3 debe persistir en user://endings.cfg")
+	assert(gs_reload.is_achievement_unlocked("pizza_god"), "Logro oculto pizza_god debe persistir en user://endings.cfg")
 	gs_reload.free()
 
 	if had_backup:
 		backup.save(gs.ENDINGS_SAVE_PATH)
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.ENDINGS_SAVE_PATH))
+	gs.load_endings()
+	if not had_backup:
+		gs._unlocked_endings[3] = false
+		gs._unlocked_achievements["pizza_god"] = false
 	gs.reset_run_state()
-	print("[OK] GameState y persistencia user://endings.cfg")
+	print("[OK] GameState, logros ocultos y persistencia user://endings.cfg")
 
 
 func _test_body_system() -> void:
@@ -282,14 +289,46 @@ func _test_act1_flow() -> void:
 	streets._collect_pizzas()
 	assert(root.get_node("GameState").pizzas_carried == 3, "Deben recogerse 3 pizzas")
 	assert(not streets.player.strafe_enabled, "Strafe se desactiva para equilibrar pizzas con A/D")
+	streets.player.global_position.z = -32.0
+	var diff_early: float = streets.get_balance_difficulty()
+	streets.player.global_position.z = -56.0
+	var diff_late: float = streets.get_balance_difficulty()
+	assert(diff_late > diff_early * 8.0, "La dificultad del equilibrio debe escalar drásticamente hacia el final")
+	streets._balance = 0.0
+	streets._balance_vel = 0.0
+	streets._physics_process(0.016)
+	assert(not streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 3, "Si el jugador mantiene el centro no debe caerse la pizza por posición Z")
 	streets._collect_medkit()
 	assert(root.get_node("GameState").body.bandages == 3, "Botiquín en calles debe sumar insumos")
-	streets._drop_top_pizza()
-	assert(root.get_node("GameState").pizzas_carried == 2, "Al caer una pizza deben quedar 2")
+	streets._balance = 0.99
+	streets._physics_process(0.016)
+	assert(streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 2, "Al salirse del equilibrio debe caer la pizza")
 	assert(streets.fallen_pizza.visible, "La pizza caída debe aparecer en la calle")
 	assert(streets.player.strafe_enabled, "Strafe debe reactivarse tras caer la pizza")
 	streets.queue_free()
 	await process_frame
+
+	# Verificar logro oculto al cruzar la salida con las 3 pizzas intactas.
+	var gs_ach: Node = root.get_node("GameState")
+	var had_ach_backup: bool = FileAccess.file_exists(gs_ach.ENDINGS_SAVE_PATH)
+	var prev_ach_cfg := ConfigFile.new()
+	if had_ach_backup:
+		prev_ach_cfg.load(gs_ach.ENDINGS_SAVE_PATH)
+	var prev_pizza_ach: bool = gs_ach.is_achievement_unlocked("pizza_god")
+	var streets_god: Node3D = (load("res://scenes/acts/act1_streets.tscn") as PackedScene).instantiate()
+	root.add_child(streets_god)
+	await process_frame
+	streets_god._collect_pizzas()
+	streets_god._on_exit_entered(streets_god.player)
+	assert(gs_ach.is_achievement_unlocked("pizza_god"), "Llegar al final con 3 pizzas debe desbloquear el logro oculto pizza_god")
+	assert(streets_god.hud._achievement_panel.visible, "Debe mostrarse el banner del logro oculto al llegar con 3 pizzas")
+	streets_god.queue_free()
+	await process_frame
+	gs_ach._unlocked_achievements["pizza_god"] = prev_pizza_ach
+	if had_ach_backup:
+		prev_ach_cfg.save(gs_ach.ENDINGS_SAVE_PATH)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs_ach.ENDINGS_SAVE_PATH))
 
 	var house: Node3D = (load("res://scenes/acts/act2_house.tscn") as PackedScene).instantiate()
 	root.add_child(house)

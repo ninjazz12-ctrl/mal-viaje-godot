@@ -1,9 +1,12 @@
 extends Node3D
-## Acto 1 (Parte 2): Calles nocturnas estilo Silent Hill, Gatorade rojo y equilibrio de 3 pizzas con sprites 2D en primera persona.
+## Acto 1 (Parte 2): Calles nocturnas estilo Silent Hill, Gatorade rojo y equilibrio extremo de 3 pizzas con logro oculto.
 
-const DROP_Z_THRESHOLD: float = -50.0
-const PIZZA_SPEED: float = 5.4
+const PIZZA_START_Z: float = -30.0
+const PIZZA_END_Z: float = -62.0
+const PIZZA_SPEED: float = 5.3
+const PIZZA_END_SPEED: float = 4.25
 const NORMAL_SPEED: float = 6.5
+const DROP_BALANCE_LIMIT: float = 0.98
 
 @onready var player: CharacterBody3D = $Player
 @onready var hud: CanvasLayer = $HUD
@@ -22,7 +25,11 @@ var _has_pizzas: bool = false
 var _has_medkit: bool = false
 var _pizza_dropped: bool = false
 var _balance: float = 0.0
-var _balance_drift: float = 0.5
+var _balance_vel: float = 0.0
+var _gust_dir: float = 1.0
+var _gust_timer: float = 0.85
+var _stumble_timer: float = 1.4
+var _warn_stage: int = 0
 var _transitioning: bool = false
 var _rng := RandomNumberGenerator.new()
 
@@ -68,29 +75,101 @@ func _process(delta: float) -> void:
 		$MedkitPickup/Visual.rotation.y += delta * 1.8
 
 
+func get_pizza_progress() -> float:
+	return clampf((PIZZA_START_Z - player.global_position.z) / maxf(PIZZA_START_Z - PIZZA_END_Z, 1.0), 0.0, 1.0)
+
+
+func get_balance_difficulty() -> float:
+	# Curva exponencial: empieza tranquila y se vuelve brutal al acercarse al final de la calle.
+	var prog: float = get_pizza_progress()
+	return pow(prog, 1.75)
+
+
 func _physics_process(delta: float) -> void:
 	if _transitioning:
 		return
 
 	var walk_speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / NORMAL_SPEED, 0.0, 1.0)
 	if not _has_pizzas or _pizza_dropped:
+		player.head.rotation.z = lerpf(player.head.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		hud.set_hands_motion(walk_speed_norm, 0.0, 0.0)
 		return
 
+	var prog: float = get_pizza_progress()
+	var diff: float = get_balance_difficulty()
+
+	# A medida que la torre de 3 cajas se descontrola, caminar se vuelve más pesado.
+	player.move_speed = lerpf(PIZZA_SPEED, PIZZA_END_SPEED, diff)
+
 	var walk_input: float = absf(Input.get_axis("move_forward", "move_back"))
-	if walk_input > 0.1:
-		var sprint_wobble: float = 1.6 if player.is_sprinting() else 1.0
-		_balance_drift = clampf(_balance_drift + _rng.randf_range(-1.0, 1.0) * delta * 2.4 * sprint_wobble, -0.85 * sprint_wobble, 0.85 * sprint_wobble)
-		_balance += _balance_drift * delta
+	var sprint_mult: float = 1.75 if player.is_sprinting() else 1.0
+	var motion_factor: float = 1.0 if walk_input > 0.1 else (0.38 if prog > 0.4 else 0.12)
 
+	# Ráfagas cambiantes de viento / inclinación que se vuelven violentas en el tramo final.
+	_gust_timer -= delta
+	if _gust_timer <= 0.0:
+		var flip_chance: float = lerpf(0.55, 0.92, diff)
+		if _rng.randf() < flip_chance:
+			_gust_dir = -_gust_dir
+		else:
+			_gust_dir = -1.0 if _rng.randf() < 0.5 else 1.0
+		_gust_timer = lerpf(1.15, 0.24, diff) * _rng.randf_range(0.78, 1.22)
+
+	var gust_accel: float = lerpf(1.25, 6.2, diff) * sprint_mult * motion_factor
+	# Gravedad de péndulo invertido: si te sales del centro, la pila cae cada vez más rápido hacia ese lado.
+	var pendulum_accel: float = _balance * lerpf(1.4, 5.4, diff) * sprint_mult
+	var noise_accel: float = _rng.randf_range(-1.0, 1.0) * lerpf(0.9, 5.6, diff) * motion_factor
+
+	_balance_vel += (_gust_dir * gust_accel + pendulum_accel + noise_accel) * delta
+
+	# Tropiezos / ráfagas súbitas en los últimos tramos (dificultad "rigged", pero esquivable con reflejos perfectos).
+	if walk_input > 0.1 and prog > 0.28:
+		_stumble_timer -= delta
+		if _stumble_timer <= 0.0:
+			var kick_dir: float = -signf(_balance) if (absf(_balance) > 0.22 and _rng.randf() < 0.45) else (-1.0 if _rng.randf() < 0.5 else 1.0)
+			if is_zero_approx(kick_dir):
+				kick_dir = 1.0
+			var kick_strength: float = lerpf(0.55, 2.25, diff) * sprint_mult
+			_balance_vel += kick_dir * kick_strength
+			_stumble_timer = lerpf(1.45, 0.34, diff) * _rng.randf_range(0.8, 1.2)
+			var sm_kick: Node = get_node_or_null("/root/SoundManager")
+			if sm_kick != null and prog > 0.55:
+				sm_kick.play_step()
+
+	# Control del jugador (A / D): suficientemente potente para sobrevivir SI reaccionas al instante y mantienes el centro.
 	var steer: float = Input.get_axis("move_left", "move_right")
-	_balance = clampf(_balance + steer * delta * 1.65, -1.0, 1.0)
+	var steer_accel: float = 9.2
+	_balance_vel += steer * steer_accel * delta
 
-	hud.update_balance_meter(_balance)
-	hud.set_hands_motion(walk_speed_norm, _balance * 0.24, 0.0)
+	# Amortiguación ligera para que el control se sienta táctil y no imposible de frenar.
+	_balance_vel = clampf(_balance_vel * exp(-2.9 * delta), -3.8, 3.8)
+	_balance = clampf(_balance + _balance_vel * delta, -1.0, 1.0)
 
-	if player.global_position.z <= DROP_Z_THRESHOLD or absf(_balance) >= 0.96:
+	_update_difficulty_warnings(prog)
+
+	# Retroalimentación visual: aguja, sacudida del medidor, inclinación de cámara y manos temblando.
+	var tremor: float = clampf(diff * 0.72 + absf(_balance) * 0.35, 0.0, 1.0)
+	hud.update_balance_meter(_balance, diff)
+	hud.set_hands_motion(walk_speed_norm, _balance * lerpf(0.24, 0.44, diff), tremor)
+	player.head.rotation.z = lerpf(player.head.rotation.z, -_balance * lerpf(0.03, 0.11, diff), clampf(delta * 10.0, 0.0, 1.0))
+
+	# SOLO se cae si realmente pierdes el equilibrio (jamás por cruzar una línea mágica estando en el centro).
+	if absf(_balance) >= DROP_BALANCE_LIMIT:
 		_drop_top_pizza()
+
+
+func _update_difficulty_warnings(prog: float) -> void:
+	if prog >= 0.78 and _warn_stage < 3:
+		_warn_stage = 3
+		hud.set_balance_meter_title("¡¡SE CAEN LAS PIZZAS!! (A / D)", Color("#ff3545"))
+		hud.set_subtitle("Patrick", "\"¡WHOA! ¡La acera está horrible y el viento no me deja! ¡Aguanta!\"", true)
+	elif prog >= 0.52 and _warn_stage < 2:
+		_warn_stage = 2
+		hud.set_balance_meter_title("¡EQUILIBRIO CRÍTICO! (A / D)", Color("#ffd147"))
+		hud.set_subtitle("Patrick", "\"¡Mierda, las cajas resbalan demasiado! ¡Casi llego!\"")
+	elif prog >= 0.28 and _warn_stage < 1:
+		_warn_stage = 1
+		hud.set_balance_meter_title("VIENTO FUERTE — EQUILIBRA (A / D)", Color("#a8ffb8"))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -124,6 +203,12 @@ func _collect_gatorade() -> void:
 
 func _collect_pizzas() -> void:
 	_has_pizzas = true
+	_balance = 0.0
+	_balance_vel = 0.0
+	_gust_dir = -1.0 if _rng.randf() < 0.5 else 1.0
+	_gust_timer = 0.9
+	_stumble_timer = 1.3
+	_warn_stage = 0
 	GameState.pizzas_carried = 3
 	pizzas_pickup.visible = false
 	pizzas_pickup.monitoring = false
@@ -142,12 +227,15 @@ func _collect_pizzas() -> void:
 
 func _drop_top_pizza() -> void:
 	_pizza_dropped = true
+	_balance_vel = 0.0
 	GameState.pizzas_carried = 2
 
 	player.strafe_enabled = true
 	player.move_speed = NORMAL_SPEED
+	player.head.rotation.z = 0.0
 
-	fallen_pizza.global_position = Vector3(player.global_position.x, 0.03, player.global_position.z - 1.5)
+	var drop_x_offset: float = signf(_balance) * 0.75 if not is_zero_approx(_balance) else 0.0
+	fallen_pizza.global_position = Vector3(player.global_position.x + drop_x_offset, 0.03, player.global_position.z - 1.5)
 	fallen_pizza.visible = true
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
@@ -231,11 +319,32 @@ func _on_exit_entered(body: Node3D) -> void:
 	if body != player or _transitioning:
 		return
 	_transitioning = true
+	player.strafe_enabled = true
+	player.head.rotation.z = 0.0
 	player.set_static_mode(true, false)
 	hud.set_hands_mode("none")
 	hud.hide_center_meter()
 	hud.hide_action_prompt()
-	hud.set_subtitle("Patrick", "\"Ahí está la casa de Aioria Mujer...\"")
+
+	var kept_all_three: bool = _has_pizzas and not _pizza_dropped and GameState.pizzas_carried >= 3
+	if kept_all_three:
+		GameState.unlock_achievement("pizza_god")
+		var ach_meta: Dictionary = GameState.get_achievement_meta("pizza_god")
+		hud.show_achievement_unlocked(
+			str(ach_meta.get("name", "EQUILIBRIO IMPOSIBLE")),
+			str(ach_meta.get("desc", "Llegaste con las 3 pizzas intactas."))
+		)
+		var sm: Node = get_node_or_null("/root/SoundManager")
+		if sm != null:
+			sm.play_beep(660.0, 1180.0)
+			sm.play_heal()
+		hud.set_subtitle("Patrick", "\"¡NO PUEDE SER! ¡Llegué con las 3 pizzas enteras! ...Ahí está la casa de Aioria Mujer.\"")
+		await get_tree().create_timer(2.4).timeout
+		if not is_inside_tree():
+			return
+	else:
+		hud.set_subtitle("Patrick", "\"Ahí está la casa de Aioria Mujer...\"")
+
 	await hud.fade_to_black(0.6)
 	if not is_inside_tree():
 		return

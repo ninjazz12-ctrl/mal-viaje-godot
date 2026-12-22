@@ -42,6 +42,7 @@ func _ready() -> void:
 	btn_quit.pressed.connect(func() -> void: get_tree().quit())
 
 	GameState.ending_unlocked.connect(func(_id: int) -> void: _refresh_endings_ui())
+	GameState.achievement_unlocked.connect(func(_id: String) -> void: _refresh_endings_ui())
 	_refresh_endings_ui()
 
 	var default_btn: Button = btn_continue if (GameState.get_unlocked_count() > 0 or GameState.highest_act_reached > 1) else btn_new_game
@@ -73,11 +74,20 @@ func _on_continue_pressed() -> void:
 
 func _refresh_endings_ui() -> void:
 	var unlocked: Array[int] = GameState.get_unlocked_endings()
-	if unlocked.is_empty():
-		endings_label.text = "Finales desbloqueados: 0/4"
-		return
-	var names: PackedStringArray = []
-	for id: int in unlocked:
-		var meta: Dictionary = GameState.get_ending_meta(id)
-		names.append(str(meta.get("name", "Final %d" % id)))
-	endings_label.text = "Finales desbloqueados (%d/4): %s" % [unlocked.size(), " • ".join(names)]
+	var endings_text: String = "Finales desbloqueados: 0/4"
+	if not unlocked.is_empty():
+		var names: PackedStringArray = []
+		for id: int in unlocked:
+			var meta: Dictionary = GameState.get_ending_meta(id)
+			names.append(str(meta.get("name", "Final %d" % id)))
+		endings_text = "Finales desbloqueados (%d/4): %s" % [unlocked.size(), " • ".join(names)]
+
+	var unlocked_achs: Array[String] = GameState.get_unlocked_achievements()
+	if not unlocked_achs.is_empty():
+		var ach_names: PackedStringArray = []
+		for ach_id: String in unlocked_achs:
+			var ach_meta: Dictionary = GameState.get_achievement_meta(ach_id)
+			ach_names.append("★ %s" % str(ach_meta.get("name", ach_id)))
+		endings_text += "  |  Logro oculto: %s" % " • ".join(ach_names)
+
+	endings_label.text = endings_text

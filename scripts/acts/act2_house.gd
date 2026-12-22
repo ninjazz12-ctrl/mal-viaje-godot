@@ -52,6 +52,7 @@ const APPROACH_LINES: Array[Dictionary] = [
 @onready var phone_3d: MeshInstance3D = $Phone3D
 @onready var table_gatorade: Node3D = $RoomGeometry/TableProps/GatoradeProp
 @onready var table_pizzas: Node3D = $RoomGeometry/TableProps/PizzasProp
+@onready var table_pizza_3: Node3D = $RoomGeometry/TableProps/PizzasProp/Pizza3
 @onready var lsd_tab_1: MeshInstance3D = $RoomGeometry/TableProps/LsdTab1
 @onready var lsd_tab_2: MeshInstance3D = $RoomGeometry/TableProps/LsdTab2
 @onready var effects_container: Node3D = $EffectsContainer
@@ -84,6 +85,7 @@ func _ready() -> void:
 
 	table_gatorade.visible = GameState.has_gatorade
 	table_pizzas.visible = GameState.pizzas_carried > 0
+	table_pizza_3.visible = GameState.pizzas_carried >= 3
 	phone_3d.visible = false
 
 	_init_npcs()
@@ -99,7 +101,8 @@ func _ready() -> void:
 		"ACTO 2: Casa de Aioria Mujer — Con Angela y Aioria Mujer.",
 		"Ratón: Mirar la sala | [E] / Clic: Interactuar"
 	)
-	hud.set_subtitle("Aioria Mujer", "\"Qué bueno que llegaron. Aquí tenemos los cuadros de LSD.\"")
+	var intro_line: String = "\"¡¿Trajiste las 3 pizzas enteras?! Qué locura. Aquí tenemos los cuadros de LSD.\"" if GameState.pizzas_carried >= 3 else "\"Qué bueno que llegaron. Aquí tenemos los cuadros de LSD.\""
+	hud.set_subtitle("Aioria Mujer", intro_line)
 	hud.show_action_prompt("[E] TOMAR 1RA DOSIS DE LSD")
 
 	await hud.fade_from_black(0.4)
