@@ -66,9 +66,9 @@ const ANGELA_APPROACH_LINES: PackedStringArray = [
 @onready var angela_halo: CSGTorus3D = $AngelaVisual/BodyRig/Halo
 @onready var angela_nametag: Node3D = $AngelaVisual/Nametag3D
 @onready var aioria_visual: CharacterBody3D = $AioriaVisual
+@onready var aioria_blood_overlay: Node3D = $AioriaVisual/BodyRig/BloodFaceOverlay
 @onready var aioria_phone_prop: MeshInstance3D = $AioriaVisual/BodyRig/CallPhone
 @onready var justin_visual: StaticBody3D = $JustinVisual
-@onready var justin_blood_overlay: Node3D = $JustinVisual/BodyRig/BloodFaceOverlay
 @onready var justin_phone_prop: MeshInstance3D = $JustinVisual/BodyRig/CallPhone
 
 var _phase: Act2Phase = Act2Phase.TALKING
@@ -92,8 +92,8 @@ var _demon_flash_timer: float = 0.0
 var _demon_flash_cooldown: float = 1.6
 var _showing_demon: bool = false
 var _angela_aura_particles: CPUParticles3D
-var _justin_blood_particles: CPUParticles3D
-var _saw_justin_blood: bool = false
+var _aioria_blood_particles: CPUParticles3D
+var _saw_aioria_blood: bool = false
 
 # Llamadas a la policía (Aioria cancelable si cae, Justin siempre logra llamar)
 var _aioria_calling: bool = false
@@ -121,7 +121,7 @@ func _ready() -> void:
 	table_pizza_3.visible = GameState.pizzas_carried >= 3
 	phone_3d.visible = false
 	angela_demon_form.visible = false
-	justin_blood_overlay.visible = false
+	aioria_blood_overlay.visible = false
 	aioria_phone_prop.visible = false
 	justin_phone_prop.visible = false
 
@@ -213,19 +213,19 @@ func _setup_morph_and_hallucination_fx() -> void:
 	_angela_aura_particles.position = Vector3(0.0, 0.95, 0.0)
 	angela_visual.add_child(_angela_aura_particles)
 
-	# Alucinación de sangre chorreando por toda la cara de Justin.
-	_justin_blood_particles = CPUParticles3D.new()
-	_justin_blood_particles.name = "JustinBloodDrips"
-	_justin_blood_particles.emitting = false
-	_justin_blood_particles.amount = 22
-	_justin_blood_particles.lifetime = 0.85
-	_justin_blood_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_justin_blood_particles.emission_box_extents = Vector3(0.22, 0.08, 0.04)
-	_justin_blood_particles.direction = Vector3(0.0, -1.0, 0.08)
-	_justin_blood_particles.spread = 10.0
-	_justin_blood_particles.initial_velocity_min = 0.2
-	_justin_blood_particles.initial_velocity_max = 0.55
-	_justin_blood_particles.gravity = Vector3(0.0, -4.5, 0.0)
+	# Alucinación de sangre chorreando por toda la cara de Aioria Mujer (Justin se ve normal).
+	_aioria_blood_particles = CPUParticles3D.new()
+	_aioria_blood_particles.name = "AioriaBloodDrips"
+	_aioria_blood_particles.emitting = false
+	_aioria_blood_particles.amount = 22
+	_aioria_blood_particles.lifetime = 0.85
+	_aioria_blood_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_aioria_blood_particles.emission_box_extents = Vector3(0.22, 0.08, 0.04)
+	_aioria_blood_particles.direction = Vector3(0.0, -1.0, 0.08)
+	_aioria_blood_particles.spread = 10.0
+	_aioria_blood_particles.initial_velocity_min = 0.2
+	_aioria_blood_particles.initial_velocity_max = 0.55
+	_aioria_blood_particles.gravity = Vector3(0.0, -4.5, 0.0)
 	var drip_mesh := BoxMesh.new()
 	drip_mesh.size = Vector3(0.032, 0.07, 0.032)
 	var drip_mat := StandardMaterial3D.new()
@@ -234,9 +234,9 @@ func _setup_morph_and_hallucination_fx() -> void:
 	drip_mat.emission = Color(0.26, 0.0, 0.01, 1.0)
 	drip_mat.emission_energy_multiplier = 0.4
 	drip_mesh.material = drip_mat
-	_justin_blood_particles.mesh = drip_mesh
-	_justin_blood_particles.position = Vector3(0.0, 1.38, 0.26)
-	justin_visual.get_node("BodyRig").add_child(_justin_blood_particles)
+	_aioria_blood_particles.mesh = drip_mesh
+	_aioria_blood_particles.position = Vector3(0.0, 1.34, 0.26)
+	aioria_visual.get_node("BodyRig").add_child(_aioria_blood_particles)
 
 
 func _start_demon_idle_anim() -> void:
@@ -276,7 +276,7 @@ func _process(delta: float) -> void:
 			sm.set_voice_distortion(distort_prog, _elapsed * 14.0)
 
 		_update_progressive_transformation(delta)
-		_check_justin_gaze()
+		_check_aioria_gaze()
 		_update_police_calls(delta)
 	elif _phase == Act2Phase.KNOCKDOWN_REALIZATION:
 		_trip = lerpf(_trip, 0.16, clampf(delta * 3.5, 0.0, 1.0))
@@ -339,17 +339,17 @@ func _set_angela_demon_visible(show_demon: bool) -> void:
 		angela_nametag.set_tag_color(Color.WHITE)
 
 
-func _check_justin_gaze() -> void:
-	if _saw_justin_blood or not justin_blood_overlay.visible:
+func _check_aioria_gaze() -> void:
+	if _saw_aioria_blood or not aioria_blood_overlay.visible:
 		return
 	var cam: Camera3D = player.camera
-	var to_justin: Vector3 = (justin_visual.global_position + Vector3(0.0, 1.25, 0.0) - cam.global_position).normalized()
+	var to_aioria: Vector3 = (aioria_visual.global_position + Vector3(0.0, 1.2, 0.0) - cam.global_position).normalized()
 	var forward: Vector3 = (-cam.global_transform.basis.z).normalized()
-	if forward.dot(to_justin) >= 0.84:
-		_saw_justin_blood = true
+	if forward.dot(to_aioria) >= 0.86:
+		_saw_aioria_blood = true
 		hud.spawn_glitch_text("SANGRE EN SU CARA", Color("#ff3b4a"))
 		if _phase == Act2Phase.PSYCHOSIS or _phase == Act2Phase.FIGHT_NPCS:
-			hud.set_subtitle("Patrick", "\"¡JUSTIN!! ¡Toda tu cara está chorreando sangre! ¿Qué te pasó?!\"", true)
+			hud.set_subtitle("Patrick", "\"¡AIORIA!! ¡Toda tu cara está chorreando sangre! ¿Qué te pasó?!\"", true)
 
 
 func _update_police_calls(delta: float) -> void:
@@ -657,14 +657,14 @@ func _start_psychosis_phone() -> void:
 	lsd_tab_2.visible = false
 	hud.show_lsd_dose_popup(2)
 
-	# Activa auras oscuras en Angela, cambia su nombre a "Angela?" y dispara la alucinación en Justin.
+	# Activa auras oscuras en Angela, cambia su nombre a "Angela?" y dispara la alucinación de sangre en Aioria Mujer.
 	if _angela_aura_particles != null:
 		_angela_aura_particles.emitting = true
 	angela_nametag.display_name = "Angela?"
 	angela_nametag.set_tag_color(Color("#ffd84d"))
-	justin_blood_overlay.visible = true
-	if _justin_blood_particles != null:
-		_justin_blood_particles.emitting = true
+	aioria_blood_overlay.visible = true
+	if _aioria_blood_particles != null:
+		_aioria_blood_particles.emitting = true
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -746,9 +746,9 @@ func _start_npc_fight() -> void:
 
 	if _angela_aura_particles != null:
 		_angela_aura_particles.emitting = true
-	justin_blood_overlay.visible = true
-	if _justin_blood_particles != null:
-		_justin_blood_particles.emitting = true
+	aioria_blood_overlay.visible = true
+	if _aioria_blood_particles != null:
+		_aioria_blood_particles.emitting = true
 
 	player.set_static_mode(false)
 	player.head_bob_enabled = true
