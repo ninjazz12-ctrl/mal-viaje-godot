@@ -26,21 +26,26 @@ var _police_pct: float = 0.0
 var _descent_t: float = 0.0
 var _descent_step_mark: int = 0
 var _transitioning: bool = false
+var _rng := RandomNumberGenerator.new()
+var _shapeshifters: Array[Dictionary] = []
 
 
 func _ready() -> void:
+	_rng.randomize()
 	GameState.current_act = 2
 	GameState.trip_intensity = 0.45
 
 	player.set_static_mode(false)
 	player.head_bob_enabled = true
-	player.move_speed = 6.2
+	player.move_speed = 4.3
 	player.set_mouse_captured(true)
 	player.stepped.connect(_on_player_stepped)
 
 	tendedero_area.body_entered.connect(_on_tendedero_entered)
 	hud.menu_requested.connect(_return_to_menu)
 	hud.action_pressed.connect(_on_contextual_action)
+
+	_init_shapeshifters()
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -60,6 +65,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	patio_light.light_energy = 0.9 + sin(_elapsed * 19.0) * 0.28
+	_update_shapeshifters(delta)
 
 	if _stage == ContainmentStage.WALK_TENDEDERO:
 		ss1.position.x = -1.0 + sin(_elapsed * 4.5) * 0.1
@@ -67,8 +73,8 @@ func _process(delta: float) -> void:
 		return
 
 	if _stage == ContainmentStage.RESTRAINED_TWO:
-		_struggle_pct = maxf(6.0, _struggle_pct - delta * 14.0)
-		_police_pct = minf(100.0, _police_pct + delta * 34.0)
+		_struggle_pct = maxf(6.0, _struggle_pct - delta * 12.0)
+		_police_pct = minf(100.0, _police_pct + delta * 21.0)
 		hud.update_qte_meter(_struggle_pct, _police_pct)
 		hud.qte_police_label.text = "23:00 — LLEGANDO MÁS CAMBIAFORMAS: %d%%" % int(_police_pct)
 		for fig: Node3D in [ss1, ss2]:
@@ -87,7 +93,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if _stage == ContainmentStage.WALK_TENDEDERO:
-		var walk_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 6.2, 0.0, 1.0)
+		var walk_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 4.3, 0.0, 1.0)
 		hud.set_hands_motion(walk_norm, 0.0, 0.25)
 
 
@@ -151,8 +157,8 @@ func _trigger_tendedero_crash() -> void:
 	# Acercar a los dos cambiaformas apresando a Patrick.
 	var grab_tw: Tween = create_tween()
 	grab_tw.set_parallel(true)
-	grab_tw.tween_property(ss1, "position", Vector3(-0.78, 0.0, -3.05), 0.35)
-	grab_tw.tween_property(ss2, "position", Vector3(0.78, 0.0, -3.05), 0.35)
+	grab_tw.tween_property(ss1, "position", Vector3(-1.05, 0.0, -3.35), 0.35)
+	grab_tw.tween_property(ss2, "position", Vector3(1.05, 0.0, -3.35), 0.35)
 
 	hud.flash_damage()
 	hud.set_hands_mode("alucinando")
@@ -175,7 +181,7 @@ func _trigger_police_arrival() -> void:
 	ss_police.visible = true
 	ss_police.global_position = Vector3(0.0, 0.0, -0.2)
 	var approach_tw: Tween = create_tween()
-	approach_tw.tween_property(ss_police, "position", Vector3(0.0, 0.0, -3.15), 0.65)
+	approach_tw.tween_property(ss_police, "position", Vector3(0.0, 0.0, -3.75), 0.65)
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -186,7 +192,7 @@ func _trigger_police_arrival() -> void:
 	hud.spawn_glitch_text("ESSEL ES EL DEMIURGO", Color("#00ff47"))
 	hud.set_subtitle("Patrick", "\"Llegaron los policías... ¡pero les veo como otros cambiaformas! ¡Me levantan entre los tres!\"", true)
 
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(2.8).timeout
 	if not is_inside_tree() or _stage != ContainmentStage.POLICE_ARRIVAL:
 		return
 	_start_stairs_descent()
@@ -225,7 +231,7 @@ func _update_siren_lights() -> void:
 
 func _update_stairs_descent(delta: float) -> void:
 	_descent_t += delta
-	var frac: float = clampf(_descent_t / 4.6, 0.0, 1.0)
+	var frac: float = clampf(_descent_t / 6.4, 0.0, 1.0)
 	var target_z: float = lerpf(-3.2, -17.8, frac)
 	var target_y: float = lerpf(0.25, -5.2, frac)
 	var step_bump: float = absf(sin(_descent_t * 7.5)) * 0.11
@@ -282,3 +288,71 @@ func _return_to_menu() -> void:
 	if sm != null:
 		sm.stop_loops()
 	GameState.go_to_menu()
+
+
+func _init_shapeshifters() -> void:
+	_shapeshifters = [
+		_make_shapeshifter_entry(ss1, "Angela", "ESSELYN", "Excited_Idle", "", 0.12),
+		_make_shapeshifter_entry(ss2, "Aioria", "CAMBIAFORMA", "", "", 0.28),
+		_make_shapeshifter_entry(ss_police, "Justin", "POLICÍA?!", "Idle", "idle", 0.18)
+	]
+	for i: int in _shapeshifters.size():
+		_set_shapeshifter_demon(_shapeshifters[i], i == 0)
+
+
+func _make_shapeshifter_entry(root_n: Node3D, human_label: String, demon_label: String, human_anim: String, demon_anim: String, initial_cd: float) -> Dictionary:
+	var human_n := root_n.get_node("HumanForm") as Node3D
+	var demon_n := root_n.get_node("DemonForm") as Node3D
+	_play_loop_anim(human_n, human_anim)
+	_play_loop_anim(demon_n, demon_anim)
+	return {
+		"root": root_n,
+		"human": human_n,
+		"demon": demon_n,
+		"tag": root_n.get_node_or_null("Nametag3D"),
+		"human_label": human_label,
+		"demon_label": demon_label,
+		"timer": initial_cd,
+		"is_demon": false
+	}
+
+
+func _play_loop_anim(root_n: Node, preferred: String = "") -> void:
+	if root_n == null:
+		return
+	var ap := root_n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null or ap.get_animation_list().is_empty():
+		return
+	var anim_name: String = preferred if (not preferred.is_empty() and ap.has_animation(preferred)) else str(ap.get_animation_list()[0])
+	var anim := ap.get_animation(anim_name)
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_LINEAR
+	ap.play(anim_name)
+
+
+func _set_shapeshifter_demon(entry: Dictionary, show_demon: bool) -> void:
+	entry["is_demon"] = show_demon
+	(entry["human"] as Node3D).visible = not show_demon
+	(entry["demon"] as Node3D).visible = show_demon
+	var tag: Node3D = entry["tag"]
+	if tag != null:
+		tag.display_name = str(entry["demon_label"] if show_demon else entry["human_label"])
+		tag.set_tag_color(Color("#ff3b4a") if show_demon else Color("#d8e6ff"))
+
+
+func _update_shapeshifters(delta: float) -> void:
+	if _stage == ContainmentStage.DONE:
+		return
+	var fast_glitch: bool = _stage >= ContainmentStage.RESTRAINED_TWO
+	for entry: Dictionary in _shapeshifters:
+		var root_n := entry["root"] as Node3D
+		if not root_n.visible:
+			continue
+		entry["timer"] = float(entry["timer"]) - delta
+		if float(entry["timer"]) <= 0.0:
+			var next_demon: bool = not bool(entry["is_demon"])
+			_set_shapeshifter_demon(entry, next_demon)
+			if fast_glitch:
+				entry["timer"] = _rng.randf_range(0.11, 0.28) if next_demon else _rng.randf_range(0.08, 0.19)
+			else:
+				entry["timer"] = _rng.randf_range(0.32, 0.72)

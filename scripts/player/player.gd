@@ -4,10 +4,10 @@ extends CharacterBody3D
 signal stepped
 
 @export_group("Movimiento")
-@export var move_speed: float = 6.0
+@export var move_speed: float = 4.4
 @export var gravity: float = 18.0
 @export var jump_enabled: bool = true
-@export var jump_velocity: float = 6.3
+@export var jump_velocity: float = 6.0
 @export var mouse_sensitivity: float = 0.0024
 @export var strafe_enabled: bool = true
 @export var capture_mouse_on_ready: bool = false
@@ -15,8 +15,8 @@ signal stepped
 
 @export_group("Head Bobbing")
 @export var head_bob_enabled: bool = true
-@export var bob_frequency: float = 11.0
-@export var bob_amplitude: float = 0.045
+@export var bob_frequency: float = 9.0
+@export var bob_amplitude: float = 0.038
 
 @export_group("Modo Estático / Cinemática")
 @export var static_mode: bool = false:
@@ -132,10 +132,10 @@ func _physics_process(delta: float) -> void:
 
 	if _dash_timer > 0.0:
 		_dash_timer -= delta
-		velocity.x = _dash_dir.x * 14.2
-		velocity.z = _dash_dir.z * 14.2
+		velocity.x = _dash_dir.x * 11.6
+		velocity.z = _dash_dir.z * 11.6
 	else:
-		var eff_speed: float = move_speed * body_mult * (1.38 if _is_sprinting else 1.0)
+		var eff_speed: float = move_speed * body_mult * (1.28 if _is_sprinting else 1.0)
 		velocity.x = move_dir.x * eff_speed
 		velocity.z = move_dir.z * eff_speed
 	move_and_slide()

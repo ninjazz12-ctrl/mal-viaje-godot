@@ -5,10 +5,10 @@ extends Node3D
 enum RoomStage { INTRO_MONOLOGUE, SEMI_DEMON_ESCAPE, CHOKE_QTE, EMPTY_FOUR_WALLS, GAME_OVER }
 
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
-const DEMON_CHASE_SPEED: float = 2.65
-const DEMON_LUNGE_SPEED: float = 6.2
+const DEMON_CHASE_SPEED: float = 2.05
+const DEMON_LUNGE_SPEED: float = 4.8
 const DEMON_GRAB_DISTANCE: float = 1.38
-const DEMON_START_DELAY: float = 0.85
+const DEMON_START_DELAY: float = 1.5
 const REQUIRED_QTE_BREAKS: int = 2
 const QTE_KEY_POOL: PackedStringArray = ["E", "Q", "A", "D"]
 
@@ -115,7 +115,7 @@ func _ready() -> void:
 	player.jump_enabled = false
 	player.jump_velocity = 6.6
 	player.head_bob_enabled = true
-	player.move_speed = 6.6
+	player.move_speed = 4.4
 	player.stepped.connect(_on_player_stepped)
 
 	demon_nametag.display_name = "ESSELYN"
@@ -494,7 +494,7 @@ func _launch_choke_ring_step(step_num: int) -> void:
 	# Posiciona el anillo QTE directamente sobre el brazo izquierdo (paso 1) o derecho (paso 2).
 	var arm_anchor: Vector2 = Vector2(0.28, 0.58) if step_num == 1 else Vector2(0.72, 0.58)
 	var prompt: String = "¡BRAZO IZQUIERDO! PULSA [%s] CUANDO EL ANILLO ENTRE EN VERDE" % next_key if step_num == 1 else "¡BRAZO DERECHO! PULSA [%s] PARA SOLTARTE COMPLETAMENTE" % next_key
-	var duration: float = 1.48 if step_num == 1 else 1.32
+	var duration: float = 1.75 if step_num == 1 else 1.55
 	hud.start_ring_qte(next_key, prompt, duration, arm_anchor)
 
 
@@ -828,27 +828,24 @@ func _enter_empty_room() -> void:
 
 	player.global_position = Vector3(0.0, 0.1, 2.5)
 	player.rotation = Vector3.ZERO
+	hud.auto_glitch_text_enabled = false
 	hud.clear_subtitle()
-	hud.set_objective(
-		"ACTO 3: El mismo cuarto...",
-		"No hay puerta. No hay voces. Solo cuatro paredes."
-	)
+	hud.hide_action_prompt()
 
 	await hud.fade_from_black(0.45)
 	_transitioning = false
 	if not is_inside_tree():
 		return
 
-	await get_tree().create_timer(1.1).timeout
-	if not is_inside_tree() or _stage != RoomStage.EMPTY_FOUR_WALLS:
-		return
-	hud.set_subtitle("Patrick", "\"¿Qué...? Es el mismo cuarto... pero no hay puerta. No hay nada.\"")
-
-	await get_tree().create_timer(4.0).timeout
+	await get_tree().create_timer(1.2).timeout
 	if not is_inside_tree() or _stage != RoomStage.EMPTY_FOUR_WALLS:
 		return
 	_can_exit_empty_room = true
-	hud.show_action_prompt("[E] CAER HACIA LOS BACKROOMS →")
+
+	await get_tree().create_timer(3.2).timeout
+	if not is_inside_tree() or _stage != RoomStage.EMPTY_FOUR_WALLS:
+		return
+	_enter_backrooms()
 
 
 func _enter_backrooms() -> void:

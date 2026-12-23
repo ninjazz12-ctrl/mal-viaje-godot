@@ -13,7 +13,7 @@ const PILLAR_COORDS: Array[Vector2] = [
 const PILLAR_HALF_SIZE: float = 0.92
 const ARENA_LIMIT: float = 10.75
 const MELEE_RANGE: float = 4.3
-const ORB_SPEED: float = 11.5
+const ORB_SPEED: float = 8.2
 const ORB_HIT_RADIUS: float = 0.9
 
 @onready var player: CharacterBody3D = $Player
@@ -63,7 +63,7 @@ func _ready() -> void:
 
 	player.set_static_mode(false)
 	player.head_bob_enabled = true
-	player.move_speed = 6.9
+	player.move_speed = 4.7
 	player.set_mouse_captured(true)
 	player.stepped.connect(_on_player_stepped)
 	hud.menu_requested.connect(_return_to_menu)
@@ -77,6 +77,7 @@ func _ready() -> void:
 		sm.stop_loops()
 		sm.start_horror_drone(0.75)
 		sm.start_demon_voice_loop(DEMON_VOICE_STREAM, -1.0)
+		sm.start_random_haunt_voices(5.5, 11.5, -5.5, 3.0)
 
 	hud.set_hands_mode("pelea_1")
 	hud.set_boss_hud(true, GameState.boss_hp, GameState.boss_max_hp, GameState.boss_player_hp, GameState.boss_player_max_hp)
@@ -270,7 +271,7 @@ func _update_fighting(delta: float) -> void:
 	if _lunge_active > 0.0:
 		_lunge_active -= delta
 		weapon_anchor.rotation.x = lerpf(weapon_anchor.rotation.x, -1.25, clampf(delta * 18.0, 0.0, 1.0))
-		boss_node.global_position += _lunge_dir * (11.5 * speed_factor * delta)
+		boss_node.global_position += _lunge_dir * (8.5 * speed_factor * delta)
 		_clamp_boss_to_arena()
 		if boss_node.global_position.distance_to(target_xz) <= 1.55:
 			_damage_player("ESSEL", "\"¡NO ESCAPARÁS DE TUS PROPIOS OJOS!\"", true)
@@ -468,6 +469,7 @@ func _trigger_victory() -> void:
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.stop_demon_voice()
+		sm.stop_random_haunt_voices()
 		sm.play_glass_shatter()
 		sm.play_demon_burst(DEMON_VOICE_STREAM, 2.5)
 

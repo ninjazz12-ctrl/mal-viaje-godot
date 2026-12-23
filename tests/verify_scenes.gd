@@ -64,9 +64,11 @@ func _test_body_system() -> void:
 	gs.reset_run_state()
 	var b: BodySystem = gs.body
 	assert(b != null, "GameState debe instanciar BodySystem")
-	assert(is_equal_approx(b.blood, 100.0) and b.bandages == 2 and b.splints == 1 and b.painkillers == 1)
+	assert(is_equal_approx(b.blood, 100.0) and b.bandages == 1 and b.splints == 0 and b.painkillers == 0, "Debe iniciar con pocos botiquines tras el rebalanceo")
+	assert(is_equal_approx(float(b.limbs[BodySystem.Limb.TORSO]["max_hp"]), 65.0) and is_equal_approx(float(b.limbs[BodySystem.Limb.HEAD]["max_hp"]), 45.0), "La vida base debe estar reducida")
 
-	b.apply_trauma(BodySystem.Limb.LEFT_LEG, 52.0, 2.5, 1.0, 35.0)
+	b.add_supplies(1, 1, 1)
+	b.apply_trauma(BodySystem.Limb.LEFT_LEG, 38.0, 2.5, 1.0, 35.0)
 	assert(b.is_limb_fractured(BodySystem.Limb.LEFT_LEG), "Trauma fuerte en pierna debe causar fractura")
 	assert(b.is_limb_bleeding(BodySystem.Limb.LEFT_LEG), "Debe registrar sangrado activo")
 	assert(b.get_move_speed_multiplier() < 0.7, "Pierna fracturada debe ralentizar movimiento")
@@ -82,12 +84,12 @@ func _test_body_system() -> void:
 	gs.has_gatorade = true
 	b.spend_stamina(60.0)
 	var res_gat: Dictionary = b.use_gatorade(gs)
-	assert(bool(res_gat["ok"]) and not gs.has_gatorade and b.stamina > 80.0, "Gatorade debe restaurar estamina")
+	assert(bool(res_gat["ok"]) and not gs.has_gatorade and b.stamina > 70.0, "Gatorade debe restaurar estamina")
 	assert(b.cycle_target_zone() == BodySystem.TargetZone.ARMS, "cycle_target_zone debe rotar zonas")
 	b.reset_body()
 	assert(b.is_healthy(), "Cuerpo reseteado debe estar sano")
-	b.apply_trauma(BodySystem.Limb.RIGHT_ARM, 20.0, 2.0, 0.0, 15.0)
-	assert(not b.is_healthy() and bool(b.smart_heal(gs)["ok"]) and b.bandages == 1, "smart_heal debe curar la herida más urgente con una tecla")
+	b.apply_trauma(BodySystem.Limb.RIGHT_ARM, 16.0, 2.0, 0.0, 15.0)
+	assert(not b.is_healthy() and bool(b.smart_heal(gs)["ok"]) and b.bandages == 0, "smart_heal debe curar la herida más urgente con una tecla")
 	gs.reset_run_state()
 	print("[OK] BodySystem anatómico (fracturas, sangrado, vendas, férulas, Gatorade y zonas) verificado")
 
@@ -125,6 +127,15 @@ func _test_sound_manager() -> void:
 	sm.start_demon_voice_loop(demon_stream, -2.0)
 	sm.set_demon_voice_proximity(0.8)
 	sm.stop_demon_voice()
+	assert(sm.HAUNT_VOICE_STREAMS.size() == 8, "SoundManager debe cargar los 8 audios random de otras voces")
+	sm.start_random_haunt_voices(2.0, 4.0, -4.0, 0.5)
+	sm.play_random_haunt_voice()
+	assert(sm._haunt_active and sm._haunt_player.stream != null, "Debe reproducir un audio random tras el Acto 3")
+	sm.stop_random_haunt_voices()
+	assert(sm.SHOTGUN_BLAST_STREAM != null and sm.SHOTGUN_PUMP_STREAM != null, "Debe cargar sonidos reales de escopeta Mossberg")
+	sm.play_weapon_shot("shotgun")
+	sm.play_shotgun_pump()
+	assert(sm._weapon_player.playing and sm._pump_player.playing, "Disparo y recarga de escopeta deben reproducirse")
 	assert(sm.toggle_mute() == true)
 	assert(sm.toggle_mute() == false)
 	sm.stop_loops()
@@ -186,6 +197,8 @@ func _test_scenes_instantiate() -> void:
 		"res://scenes/ui/nametag_3d.tscn",
 		"res://scenes/player/player.tscn",
 		"res://scenes/main_menu.tscn",
+		"res://scenes/acts/prologue_day1.tscn",
+		"res://scenes/acts/prologue_day2.tscn",
 		"res://scenes/acts/act1_bus.tscn",
 		"res://scenes/acts/act1_streets.tscn",
 		"res://scenes/acts/act2_house.tscn",
@@ -195,7 +208,8 @@ func _test_scenes_instantiate() -> void:
 		"res://scenes/acts/act4_eyes_room.tscn",
 		"res://scenes/acts/act5_boss.tscn",
 		"res://scenes/acts/act6_hospital.tscn",
-		"res://scenes/acts/act7_doom_streets.tscn"
+		"res://scenes/acts/act7_doom_streets.tscn",
+		"res://scenes/acts/act8_final_room.tscn"
 	]
 	for path: String in scene_paths:
 		var packed := load(path) as PackedScene
@@ -275,12 +289,92 @@ func _test_act1_flow() -> void:
 	if had_backup_act1:
 		prev_cfg_act1.load(gs.ENDINGS_SAVE_PATH)
 	var prev_end5: bool = gs.is_ending_unlocked(5)
+	var prev_end6: bool = gs.is_ending_unlocked(6)
+
+	# Prueba Día 1: Casa de Angela -> agua, comida, cargar teléfono, hablar con Angela y salir con hermanos.
+	var day1: Node3D = (load("res://scenes/acts/prologue_day1.tscn") as PackedScene).instantiate()
+	root.add_child(day1)
+	await process_frame
+	assert(day1.get_node_or_null("AngelaNpc/AngelaModel") != null, "Día 1 debe mostrar a Angela en su casa")
+	day1._zone = "water"
+	day1._on_contextual_action()
+	day1._zone = "food"
+	day1._on_contextual_action()
+	day1._zone = "charger"
+	day1._on_contextual_action()
+	assert(day1._has_water and day1._has_food and day1._has_charged and day1._stage == day1.Day1Stage.TALK_ANGELA, "Día 1 debe desbloquear la charla tras agua, comida y cargar teléfono")
+	for _t: int in day1.TALK_BEATS.size() + 1:
+		day1._zone = "talk"
+		day1._on_contextual_action()
+	assert(day1._stage == day1.Day1Stage.READY_TO_LEAVE and day1.exit_nametag.visible, "Tras hablar con Angela debe desbloquear salir con los hermanos")
+	day1.queue_free()
+	await process_frame
+
+	# Prueba Día 2: Centro Comercial -> Arcade -> Laser Tag -> Parque LSD -> Comprar más LSD -> Bus Gran Vía.
+	var day2: Node3D = (load("res://scenes/acts/prologue_day2.tscn") as PackedScene).instantiate()
+	root.add_child(day2)
+	await process_frame
+	assert(day2._targets_meta.size() >= 4, "Día 2 Laser Tag debe incluir amigos y otra gente")
+	day2._near_tag = "arcade"
+	day2._on_contextual_action()
+	assert(day2._stage == day2.Day2Stage.ARCADE_PLAYING, "Debe iniciar minijuego Arcade")
+	day2._finish_arcade_to_lasertag()
+	var wait_steps: int = 0
+	while (day2._stage != day2.Day2Stage.LASER_TAG or day2._transitioning) and wait_steps < 20:
+		await day2.get_tree().create_timer(0.2).timeout
+		wait_steps += 1
+	assert(day2._stage == day2.Day2Stage.LASER_TAG, "Después del Arcade debe pasar al Laser Tag antes del LSD")
+	for entry: Dictionary in day2._targets_meta:
+		var t_node: Node3D = entry["node"]
+		day2.player.global_position = t_node.global_position + Vector3(0.0, 0.1, 4.0)
+		day2.player.look_at(Vector3(t_node.global_position.x, day2.player.global_position.y, t_node.global_position.z), Vector3.UP)
+		day2.player.camera.rotation.x = -0.14
+		day2._laser_cd = 0.0
+		day2._fire_laser_tag()
+		if day2._stage != day2.Day2Stage.LASER_TAG or day2._transitioning:
+			break
+	assert(day2._laser_score >= 3, "Laser Tag debe registrar disparos a jugadores")
+	day2._stage = day2.Day2Stage.PARK_FIRST_LSD
+	day2._transitioning = false
+	day2._near_tag = "park_lsd"
+	day2._on_contextual_action()
+	assert(day2._stage == day2.Day2Stage.PARK_BUY_MORE_LSD and day2.buy_lsd_area.visible, "Tras primer LSD en el parque debe cambiar de camino para comprar más")
+	day2._near_tag = "buy_lsd"
+	day2._on_contextual_action()
+	assert(day2._stage == day2.Day2Stage.PARK_TO_BUS and day2.bus_area.visible, "Tras comprar más LSD debe habilitar salida hacia Gran Vía")
+	assert(day2.get_node_or_null("ZonePark/EnviroParque") != null and day2.get_node_or_null("ZonePark/EnviroForest") != null, "Día 2 Parque debe incluir los nuevos modelos parque.glb y forest.glb")
+	assert(day2.get_node_or_null("ZonePark/ParkFriends/AngelaPark") != null and day2.get_node_or_null("ZonePark/ParkFriends/JustinPark") != null, "Día 2 Parque debe mostrar a Angela, Aioria y Justin")
+	await physics_frame
+	await physics_frame
+	var space_park: PhysicsDirectSpaceState3D = day2.get_world_3d().direct_space_state
+	var hit_park: Dictionary = space_park.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(108.5, 2.0, -0.2), Vector3(108.5, -2.0, -0.2)))
+	assert(not hit_park.is_empty() and absf(float((hit_park["position"] as Vector3).y)) < 0.35, "El jugador en el parque debe quedar pisando la plaza real y con colisión sólida")
+	var hit_clear: Dictionary = space_park.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(108.5, 1.3, -0.2), Vector3(114.8, 1.3, -0.2)))
+	assert(hit_clear.is_empty(), "Camino visual/caminable entre spawn del parque y el primer LSD debe estar despejado")
+	for probe_pos: Vector3 in [Vector3(114.8, 2.0, -0.2), Vector3(124.5, 2.0, -0.8), Vector3(134.5, 2.0, -2.5), Vector3(143.0, 2.0, -8.5)]:
+		var h_path: Dictionary = space_park.intersect_ray(PhysicsRayQueryParameters3D.create(probe_pos, probe_pos + Vector3(0.0, -4.5, 0.0)))
+		assert(not h_path.is_empty() and float((h_path["position"] as Vector3).y) > -2.0, "Ruta parque->escaleras->desvío->bus debe tener suelo sólido en %s" % str(probe_pos))
+	# Verificar movimiento físico real en ZonePark sin quedarse congelado en colisiones.
+	day2._stage = day2.Day2Stage.PARK_FIRST_LSD
+	day2.player.global_position = Vector3(108.5, 0.25, -0.2)
+	day2.player.rotation.y = -PI * 0.5
+	day2._transitioning = false
+	for _i: int in 8:
+		await physics_frame
+	var park_x0: float = day2.player.global_position.x
+	Input.action_press("move_forward")
+	for _i: int in 35:
+		await physics_frame
+	Input.action_release("move_forward")
+	assert(day2.player.global_position.x - park_x0 > 1.2, "En ZonePark el jugador debe caminar libremente hacia +X sin congelarse (dx=%.2f)" % (day2.player.global_position.x - park_x0))
+	day2.queue_free()
+	await process_frame
 
 	var bus: Node3D = (load("res://scenes/acts/act1_bus.tscn") as PackedScene).instantiate()
 	root.add_child(bus)
 	await process_frame
 	assert(bus.player.static_mode, "En el bus Player debe estar en modo estático")
-	assert(bus.get_node_or_null("OutsideStreets/GranViaLoop0") != null, "En el bus debe repetirse el entorno exterior de Gran Vía")
+	assert(bus.get_node_or_null("OutsideStreets/GranViaLoop0") != null and bus.get_node_or_null("OutsideStreets/GranViaLoop0/GranViaNew0L") != null, "En el bus debe repetirse Gran Vía y los nuevos bloques exteriores")
 	assert(not bus.hud.phone_panel.visible, "En el bus el teléfono empieza guardado hasta pulsar E")
 	bus._pull_out_phone()
 	assert(bus.hud.phone_panel.visible, "Al sacar el teléfono debe mostrarse en el HUD")
@@ -296,6 +390,7 @@ func _test_act1_flow() -> void:
 	assert(not streets.player.static_mode and streets.player.head_bob_enabled, "En las calles Player debe caminar con head-bobbing")
 	assert(streets.get_node_or_null("StreetGeometry/EnviroGranVia") != null, "Acto 1 Calles debe cargar EnviroGranVia")
 	assert(streets.get_node_or_null("StreetGeometry/EnviroGranViaNorth") != null and streets.get_node_or_null("StreetGeometry/EnviroGranViaSouth") != null, "Acto 1 Calles debe repetir EnviroGranVia hacia ambos lados")
+	assert(streets.get_node_or_null("StreetGeometry/EnviroGranViaNewWest0") != null and streets.get_node_or_null("StreetGeometry/EnviroCaminoAioria") != null, "Acto 1 Calles debe integrar gran_via_new.glb y camino_aioria.glb")
 	assert(streets.get_node_or_null("NightBusParked") != null and streets.get_node_or_null("BusReturnArea") != null, "Acto 1 Calles debe mostrar el autobús estacionado para regresar")
 	streets._collect_gatorade()
 	assert(gs.has_gatorade, "Gatorade debe quedar registrado en GameState")
@@ -313,7 +408,7 @@ func _test_act1_flow() -> void:
 	streets._physics_process(0.016)
 	assert(not streets._pizza_dropped and root.get_node("GameState").pizzas_carried == 3, "Si el jugador mantiene el centro no debe caerse la pizza por posición Z")
 	streets._collect_medkit()
-	assert(gs.body.bandages == 3, "Botiquín en calles debe sumar insumos")
+	assert(gs.body.bandages == 2, "Botiquín en calles debe dar solo 1 venda extra (menos curas)")
 	assert(streets.DROP_BALANCE_LIMIT <= 0.50 and streets.DROP_BALANCE_LIMIT > streets.SAFE_BALANCE_LIMIT, "El margen fuera del rectángulo verde debe ser estrecho")
 	assert(streets.hud._balance_danger_left != null and streets.hud._balance_danger_right != null, "La barra de equilibrio debe mostrar zonas rojas de caída junto al rectángulo verde")
 	streets._balance = streets.DROP_BALANCE_LIMIT + 0.01
@@ -324,12 +419,27 @@ func _test_act1_flow() -> void:
 	streets._on_bus_return_entered(streets.player)
 	assert(streets._in_bus_return_zone, "Entrar a BusReturnArea debe habilitar volver al autobús")
 	streets._return_to_bus_good_ending()
-	await streets.get_tree().create_timer(0.55).timeout
-	assert(streets.good_ending_layer.visible and gs.is_ending_unlocked(5), "Volver al autobús en Acto 1 debe desbloquear el Único Final Bueno (Final 5)")
+	await streets.get_tree().create_timer(0.75).timeout
+	assert(streets.good_ending_layer.visible and gs.is_ending_unlocked(5), "Volver al autobús en Acto 1 debe desbloquear Final Feliz 1 (Final 5)")
 	streets.queue_free()
 	await process_frame
 
+	# Prueba Final Feliz 2: llevarte Gatorade y Pizzas a casa.
+	var streets_home: Node3D = (load("res://scenes/acts/act1_streets.tscn") as PackedScene).instantiate()
+	root.add_child(streets_home)
+	await process_frame
+	streets_home._collect_gatorade()
+	streets_home._collect_pizzas()
+	streets_home.player.global_position = streets_home.home_safe_area.global_position
+	streets_home._on_home_safe_entered(streets_home.player)
+	streets_home._handle_contextual_interact()
+	await streets_home.get_tree().create_timer(0.85).timeout
+	assert(streets_home.good_ending_layer.visible and gs.is_ending_unlocked(6), "Llevarte Pizza y Gatorade a casa debe desbloquear Final Feliz 2 (Final 6)")
+	streets_home.queue_free()
+	await process_frame
+
 	gs._unlocked_endings[5] = prev_end5
+	gs._unlocked_endings[6] = prev_end6
 	if had_backup_act1:
 		prev_cfg_act1.save(gs.ENDINGS_SAVE_PATH)
 	else:
@@ -364,38 +474,63 @@ func _test_act1_flow() -> void:
 	assert(house.get_node("AngelaVisual/Nametag3D").display_name == "Angela", "Debe mostrar nametag de Angela")
 	assert(house.get_node("AioriaVisual/Nametag3D").display_name == "Aioria Mujer", "Debe mostrar nametag de Aioria Mujer")
 	assert(house.get_node("JustinVisual/Nametag3D").display_name == "Justin", "Debe mostrar nametag de Justin")
+	assert(house.get_node_or_null("AngelaVisual/BodyRig/HumanForm/AngelaModel") != null, "Angela debe usar modelo 3D angela.glb")
+	assert(house.get_node_or_null("AioriaVisual/BodyRig/HumanForm/AioriaModel") != null, "Aioria Mujer debe usar modelo 3D anime_girl.glb")
+	assert(house.get_node_or_null("JustinVisual/BodyRig/HumanForm/JustinModel") != null, "Justin debe usar modelo 3D justin.glb")
 	house._take_first_dose()
 	assert(not house.lsd_tab_1.visible and house.hud.dose_popup.visible, "Debe mostrarse sprite de LSD al tomar 1ra dosis")
+	assert(is_zero_approx(house._trip) and is_zero_approx(gs.trip_intensity) and not house.hud.auto_glitch_text_enabled, "Con la 1ra dosis NO debe sentir viaje ni decir 2/3")
 	house._start_psychosis_phone()
+	assert(house._trip > 0.2 and gs.trip_intensity > 0.2 and house.hud.auto_glitch_text_enabled, "Todo el viaje y las voces (2, 2, 2 / 3, 3, 3) deben empezar tras el 2do LSD")
 	assert(not house.lsd_tab_2.visible and house.hud.phone_panel.visible, "La psicosis debe abrir el teléfono corrupto")
 	assert(house.angela_nametag.display_name == "Angela?", "Tras 2da dosis el nombre debe cambiar a Angela?")
 	assert(house.aioria_blood_overlay.visible, "Tras 2da dosis debe activarse la alucinación de sangre en Aioria Mujer")
-	assert(house.justin_visual.get_node_or_null("BodyRig/BloodFaceOverlay") == null, "Justin debe verse normal sin sangre en la cara")
+	assert(house.justin_visual.get_node_or_null("BodyRig/BloodFaceOverlay") == null and house.justin_visual.get_node_or_null("BodyRig/HumanForm/BloodFaceOverlay") == null, "Justin debe verse normal sin sangre en la cara")
+	house._morph_level = 0.6
+	house._set_angela_demon_visible(true)
+	assert(house.angela_demon_form.visible and house.aioria_demon_form.visible and house.justin_demon_form.visible, "Los 3 NPCs deben transformarse en cambiaformas al parpadear la psicosis")
+	house._set_angela_demon_visible(false)
 	house._throw_phone_at_wall()
 	assert(not house.hud.phone_panel.visible and house.phone_3d.visible, "Al lanzar teléfono debe ocultarse UI y volar Phone3D")
 	house._start_npc_fight()
 	assert(house.hud.hands_layer.visible, "En la pelea deben verse los puños")
 	assert(not house.player.static_mode, "En la pelea Patrick debe poder moverse y apuntar con físicas")
-	assert(house.angela_visual is CharacterBody3D and house.aioria_visual is CharacterBody3D, "Angela y Aioria deben usar CharacterBody3D con colisiones")
+	assert(house.angela_visual is CharacterBody3D and house.aioria_visual is CharacterBody3D and house.justin_visual is CharacterBody3D, "Angela, Aioria y Justin deben usar CharacterBody3D con colisiones")
 	var dist_before: float = house.angela_visual.global_position.distance_to(house.player.global_position)
 	for _step: int in 8:
 		house._step_npcs_physics(0.1)
 	var dist_after: float = house.angela_visual.global_position.distance_to(house.player.global_position)
-	assert(dist_after < dist_before, "Las chicas deben acercarse físicamente hacia Patrick")
-	# Prueba: tumbar a Aioria Mujer cancela su llamada pero Justin logra llamar a la policía.
+	assert(dist_after < dist_before, "Los NPCs deben acercarse físicamente hacia Patrick")
+	# Prueba: los 3 NPCs hacen daño real a Patrick durante el brote.
+	var hp_torso_pre: float = float(gs.body.limbs[BodySystem.Limb.TORSO]["hp"])
+	for npc_idx: int in house._npcs.size():
+		house._npc_attack_player(house._npcs[npc_idx])
+	var hp_sum_post: float = 0.0
+	for l_id: int in gs.body.limbs:
+		hp_sum_post += float(gs.body.limbs[l_id]["hp"])
+	var max_sum: float = 0.0
+	for l_id: int in gs.body.limbs:
+		max_sum += float(gs.body.limbs[l_id]["max_hp"])
+	assert(hp_sum_post < max_sum and hp_torso_pre > 0.0, "Los 3 NPCs (Angela, Aioria, Justin) deben hacer daño a Patrick")
+	# Prueba: golpear a Justin funciona con retroceso, sangre y contador de golpes.
 	house.angela_visual.global_position = Vector3(-3.2, 0.0, -3.2)
-	for _a: int in 3:
-		house.aioria_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
-		await physics_frame
-		house._punch_npc()
-	assert(house._aioria_call_cancelled and not house._aioria_calling, "Al tumbar a Aioria Mujer debe cancelarse su llamada")
-	house._update_police_calls(2.0)
+	house.aioria_visual.global_position = Vector3(3.2, 0.0, -3.2)
+	house.justin_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
+	await physics_frame
+	house._punch_npc()
+	assert(house._justin_hits == 1 and house.justin_visual.velocity.length() > 1.0, "Debe poder atacar a Justin con retroceso y sangre")
+	# Prueba: Aioria Mujer se va a comprar comida y desaparece después de la 2da dosis.
+	house._vanish_aioria_for_food()
+	assert(house._aioria_vanished and not house.aioria_visual.visible, "Aioria Mujer debe desaparecer tras la 2da dosis al salir por comida")
+	house._justin_call_timer = 0.5
+	house._update_police_calls(1.0)
 	assert(house._police_called_by_justin and house._police_called, "Justin debe lograr completar la llamada a la policía")
 	# Prueba: golpes a Angela aceleran transformación Angela? -> ESSELYN, generan sangre y caída final con 'Oh no...'.
+	house.justin_visual.global_position = Vector3(3.2, 0.0, -3.2)
 	house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
 	await physics_frame
 	house._punch_npc()
-	assert(house._angela_hits == 1 and house._blood_bursts_spawned >= 1, "El golpe debe generar partículas de sangre y contar impacto")
+	assert(house._angela_hits == 1 and house._blood_bursts_spawned >= 2, "El golpe debe generar partículas de sangre y contar impacto")
 	assert(house.angela_visual.velocity.length() > 1.0, "El golpe debe aplicar impulso físico de retroceso")
 	for _p: int in 4:
 		house.angela_visual.global_position = house.player.global_position + Vector3(0.0, 0.0, -1.6)
@@ -415,6 +550,9 @@ func _test_act1_flow() -> void:
 	root.add_child(contain)
 	await process_frame
 	assert(contain.get_node_or_null("Tendedero") != null and not contain.ss_police.visible, "Acto 2B debe tener tendedero y policía oculta al inicio")
+	assert(contain.ss1.get_node_or_null("HumanForm/AngelaModel") != null and contain.ss2.get_node_or_null("HumanForm/AioriaModel") != null and contain.ss_police.get_node_or_null("HumanForm/JustinModel") != null, "Los 3 cambiaformas de Acto 2B deben incluir los modelos 3D de Angela, Aioria Mujer y Justin")
+	contain._set_shapeshifter_demon(contain._shapeshifters[1], true)
+	assert(contain.ss2.get_node("DemonForm").visible and not contain.ss2.get_node("HumanForm").visible, "Cambiaforma debe poder alternar de personaje NPC a demonio")
 	contain._trigger_tendedero_crash()
 	assert(contain._stage == contain.ContainmentStage.RESTRAINED_TWO and contain.hud.center_meter.visible, "Chocar contra el tendedero debe activar contención por dos figuras")
 	contain._trigger_police_arrival()
@@ -479,6 +617,7 @@ func _test_act1_flow() -> void:
 	room3._enter_empty_room()
 	await room3.get_tree().create_timer(0.35).timeout
 	assert(not room3.semi_demon.visible and not room3.door_node.visible and not room3.room_props.visible, "El otro cuarto debe quedar vacío con solo 4 paredes")
+	assert(not room3.hud.subtitle_panel.visible and not room3.hud.auto_glitch_text_enabled, "El cuarto vacío no debe mostrar diálogos ni texto")
 	room3.queue_free()
 
 	var room3_go: Node3D = (load("res://scenes/acts/act3_room.tscn") as PackedScene).instantiate()
@@ -495,7 +634,13 @@ func _test_act1_flow() -> void:
 	assert(not backrooms.shadow_entity.visible, "En Acto 4 ShadowEntity empieza oculta hasta avanzar por los pasillos")
 	assert(backrooms.backrooms_shell.get_node_or_null("EnviroBackrooms") != null, "Acto 4 Backrooms debe usar EnviroBackrooms")
 	assert(backrooms.backrooms_shell.get_node_or_null("EnviroBackroomsRepNorth") != null, "Acto 4 Backrooms debe repetir EnviroBackrooms para cubrir el horizonte")
-	assert(backrooms.shadow_entity.get_node_or_null("DemonModel") != null, "Acto 4 ShadowEntity debe usar DemonModel")
+	assert(backrooms.shadow_entity.get_node_or_null("Monster3Model") != null, "Acto 4 Backrooms debe usar monster_3.glb (intercambiado con el cuarto final)")
+	await physics_frame
+	await physics_frame
+	var space_br: PhysicsDirectSpaceState3D = backrooms.get_world_3d().direct_space_state
+	var q_left := PhysicsRayQueryParameters3D.create(Vector3(-12.0, 1.0, 24.0), Vector3(-28.0, 1.0, 24.0))
+	var hit_left: Dictionary = space_br.intersect_ray(q_left)
+	assert(hit_left.is_empty() or float((hit_left["position"] as Vector3).x) < -19.0, "No debe haber pared invisible a la izquierda en x=-18")
 	assert(backrooms._flashback_paths.size() == 61, "Debe descubrir los 61 flashbacks en assets/flashbacks (hay %d)" % backrooms._flashback_paths.size())
 	assert(backrooms.flashback_layer.layer > backrooms.hud.layer, "FlashbackLayer debe renderizarse por encima del HUD")
 	assert(not backrooms.hud.auto_glitch_text_enabled and not backrooms.hud.subtitle_panel.visible, "Backrooms no debe mostrar texto ni subtítulos")
@@ -509,12 +654,14 @@ func _test_act1_flow() -> void:
 	var eyes_room: Node3D = (load("res://scenes/acts/act4_eyes_room.tscn") as PackedScene).instantiate()
 	root.add_child(eyes_room)
 	await process_frame
+	assert(not eyes_room.hud.subtitle_panel.visible and not eyes_room.hud.auto_glitch_text_enabled, "Las zonas tipo Yume Nikki no deben mostrar diálogos")
 	assert(eyes_room._eyes.size() == 25 and eyes_room._sea_eyes.size() == 4, "Cuarto de Ojos debe instanciar los 25 ojos del Nexo y 4 del Muelle")
 	assert(eyes_room.get_node_or_null("ZonePier/FacelessFigure/CageSpiderModel") != null, "Muelle de Acto 4 debe incluir CageSpiderModel")
 	assert(eyes_room.get_node_or_null("ZoneTVHall/CryWolfDemon/WolfModel") != null, "Pasillo TV de Acto 4 debe incluir CryWolfDemon")
 	eyes_room.player.global_position = Vector3(120.0, 0.1, -24.2)
 	eyes_room._switch_zone("east", Vector3(120.0, 0.1, -23.0), 0.0)
 	await eyes_room.get_tree().create_timer(0.8).timeout
+	assert(not eyes_room.hud.subtitle_panel.visible, "Al cruzar de zona en Yume Nikki no debe aparecer texto ni subtítulos")
 	var start_eyes_n: int = eyes_room._eyes.size()
 	var start_hall_n: int = eyes_room._hall_eyes.size()
 	eyes_room._collect_zone_relic("west")
@@ -576,9 +723,10 @@ func _test_act1_flow() -> void:
 	var doom: Node3D = (load("res://scenes/acts/act7_doom_streets.tscn") as PackedScene).instantiate()
 	root.add_child(doom)
 	await process_frame
-	assert(doom._demons.size() == 8 and not doom.victory_layer.visible, "Acto 7 DOOM debe instanciar 8 demonios y ocultar victoria al inicio")
+	assert(doom._demons.size() == 8 and doom._hp == 60 and not doom.victory_layer.visible, "Acto 7 DOOM debe instanciar 8 demonios y vida reducida (60 HP)")
 	assert(doom._weapon_models_3d.size() == 5 and not doom.weapon_sprite.visible, "Acto 7 debe montar los 5 modelos 3D de armas en primera persona")
 	assert(doom.get_node_or_null("StreetGeometry/EnviroGranViaNorth") != null and doom.get_node_or_null("StreetGeometry/EnviroGranViaSouth") != null, "Acto 7 debe repetir el entorno de la calle")
+	assert(doom.get_node_or_null("StreetGeometry/EnviroGranViaNewWest0") != null and doom.get_node_or_null("StreetGeometry/EnviroCaminoAioria") != null, "Acto 7 DOOM debe integrar gran_via_new.glb y camino_aioria.glb")
 	var first_demon: Node3D = doom._demons[0]["node"]
 	doom.player.global_position = first_demon.global_position + Vector3(0.0, 0.1, 5.2)
 	doom.player.look_at(Vector3(first_demon.global_position.x, doom.player.global_position.y, first_demon.global_position.z), Vector3.UP)
@@ -606,7 +754,26 @@ func _test_act1_flow() -> void:
 	doom._on_belongings_entered(doom.player)
 	doom._collect_belongings()
 	assert(doom.victory_layer.visible and gs.is_ending_unlocked(3), "Recoger pertenencias en la casa de Aioria Mujer debe completar Acto 7")
+	assert(doom.btn_final_room != null, "Acto 7 debe incluir botón para volver al Cuarto Vacío")
 	doom.queue_free()
+
+	var final_room: Node3D = (load("res://scenes/acts/act8_final_room.tscn") as PackedScene).instantiate()
+	root.add_child(final_room)
+	await process_frame
+	assert(not final_room.hud.subtitle_panel.visible and not final_room.hud.auto_glitch_text_enabled, "El cuarto vacío final no debe mostrar texto al iniciar")
+	assert(final_room.get_node_or_null("CornerEntity/DemonModel") != null, "Acto Final debe usar backrooms_demon.glb (intercambiado con Backrooms)")
+	var m_start: Vector3 = final_room.entity_node.global_position
+	final_room._process(0.35)
+	assert(final_room._is_observed and final_room.entity_node.global_position.is_equal_approx(m_start), "El demonio de la esquina debe quedarse quieto al observarlo")
+	final_room.player.rotation.y += PI
+	await process_frame
+	final_room._process(0.6)
+	assert(not final_room._is_observed and final_room.entity_node.global_position.is_equal_approx(m_start), "Incluso al voltearse, el monstruo del último cuarto se queda quieto y no te sigue")
+	final_room.player.rotation.y -= PI
+	await process_frame
+	final_room._process(0.1)
+	assert(final_room._is_observed and final_room._stare_scares >= 1, "Al volver a mirarlo debe disparar tensión visual")
+	final_room.queue_free()
 
 	gs._unlocked_endings[2] = prev_end2
 	gs._unlocked_endings[3] = prev_end3

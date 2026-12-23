@@ -37,6 +37,8 @@ const WINDOW_RESOLUTIONS: Array[Vector2i] = [
 ]
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
+const PROLOGUE_DAY1_SCENE: String = "res://scenes/acts/prologue_day1.tscn"
+const PROLOGUE_DAY2_SCENE: String = "res://scenes/acts/prologue_day2.tscn"
 const ACT1_BUS_SCENE: String = "res://scenes/acts/act1_bus.tscn"
 const ACT1_STREETS_SCENE: String = "res://scenes/acts/act1_streets.tscn"
 const ACT2_HOUSE_SCENE: String = "res://scenes/acts/act2_house.tscn"
@@ -47,9 +49,10 @@ const ACT4_EYES_SCENE: String = "res://scenes/acts/act4_eyes_room.tscn"
 const ACT5_BOSS_SCENE: String = "res://scenes/acts/act5_boss.tscn"
 const ACT6_HOSPITAL_SCENE: String = "res://scenes/acts/act6_hospital.tscn"
 const ACT7_DOOM_SCENE: String = "res://scenes/acts/act7_doom_streets.tscn"
+const ACT8_FINAL_ROOM_SCENE: String = "res://scenes/acts/act8_final_room.tscn"
 
 const MAX_ROOM_LOOPS: int = 4
-const DEFAULT_BOSS_PLAYER_HP: int = 6
+const DEFAULT_BOSS_PLAYER_HP: int = 4
 const DEFAULT_BOSS_HP: float = 100.0
 
 const ENDINGS_META: Dictionary = {
@@ -72,6 +75,10 @@ const ENDINGS_META: Dictionary = {
 	5: {
 		"name": "5. BUEN FINAL (Volviste al autobús)",
 		"desc": "Escuchaste tu mal presentimiento antes de alejarte. Subiste de vuelta al autobús nocturno, dormiste a salvo en el hostal y jamás caíste en el viaje."
+	},
+	6: {
+		"name": "6. FINAL FELIZ 2 (Pizza y Gatorade a casa)",
+		"desc": "Hiciste caso al mal presentimiento en Gran Vía. En vez de ir donde Aioria Mujer, regresaste sano y salvo a tu casa con el Gatorade rojo y tus pizzas."
 	}
 }
 
@@ -139,7 +146,8 @@ var _unlocked_endings: Dictionary = {
 	2: false,
 	3: false,
 	4: false,
-	5: false
+	5: false,
+	6: false
 }
 var _unlocked_achievements: Dictionary = {
 	"pizza_god": false
@@ -289,7 +297,7 @@ func is_ending_unlocked(ending_id: int) -> bool:
 
 func get_unlocked_endings() -> Array[int]:
 	var result: Array[int] = []
-	for id: int in [1, 2, 3, 4, 5]:
+	for id: int in [1, 2, 3, 4, 5, 6]:
 		if is_ending_unlocked(id):
 			result.append(id)
 	return result
@@ -337,7 +345,7 @@ func load_endings() -> void:
 	var err: Error = cfg.load(ENDINGS_SAVE_PATH)
 	if err != OK:
 		return
-	for id: int in [1, 2, 3, 4, 5]:
+	for id: int in [1, 2, 3, 4, 5, 6]:
 		_unlocked_endings[id] = bool(cfg.get_value(ENDINGS_SECTION, "ending_%d" % id, false))
 	for ach_id: String in ACHIEVEMENTS_META.keys():
 		_unlocked_achievements[ach_id] = bool(cfg.get_value(ACHIEVEMENTS_SECTION, ach_id, false))
@@ -347,7 +355,7 @@ func load_endings() -> void:
 
 func save_endings() -> Error:
 	var cfg := ConfigFile.new()
-	for id: int in [1, 2, 3, 4, 5]:
+	for id: int in [1, 2, 3, 4, 5, 6]:
 		cfg.set_value(ENDINGS_SECTION, "ending_%d" % id, bool(_unlocked_endings.get(id, false)))
 	for ach_id: String in ACHIEVEMENTS_META.keys():
 		cfg.set_value(ACHIEVEMENTS_SECTION, ach_id, bool(_unlocked_achievements.get(ach_id, false)))

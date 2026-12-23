@@ -1,12 +1,16 @@
 extends Node3D
 ## Acto 2: Casa de Aioria Mujer — LSD, Justin, llamadas a la policía y transformación progresiva Angela -> Angela? -> ESSELYN.
 
-enum Act2Phase { TALKING, FIRST_DOSE, WAIT_SECOND_DOSE, PSYCHOSIS, THROWING, FIGHT_NPCS, KNOCKDOWN_REALIZATION, DONE }
+enum Act2Phase { TALKING, FIRST_DOSE, WAIT_SECOND_DOSE, PSYCHOSIS, THROWING, FIGHT_NPCS, KNOCKDOWN_REALIZATION, GAME_OVER, DONE }
 
 const REQUIRED_ANGELA_HITS: int = 5
+const JUSTIN_KNOCKDOWN_HITS: int = 4
 const AIORIA_KNOCKDOWN_HITS: int = 3
-const PUNCH_COOLDOWN_SEC: float = 0.28
+const PUNCH_COOLDOWN_SEC: float = 0.34
 const PUNCH_RANGE: float = 2.65
+const NPC_ATTACK_RANGE: float = 1.65
+const NPC_ATTACK_COOLDOWN: float = 1.45
+const AIORIA_LEAVE_DELAY: float = 5.5
 const NPC_GRAVITY: float = 18.0
 const NPC_STOP_DISTANCE: float = 1.18
 
@@ -66,10 +70,16 @@ const ANGELA_APPROACH_LINES: PackedStringArray = [
 @onready var angela_halo: CSGTorus3D = $AngelaVisual/BodyRig/Halo
 @onready var angela_nametag: Node3D = $AngelaVisual/Nametag3D
 @onready var aioria_visual: CharacterBody3D = $AioriaVisual
-@onready var aioria_blood_overlay: Node3D = $AioriaVisual/BodyRig/BloodFaceOverlay
-@onready var aioria_phone_prop: MeshInstance3D = $AioriaVisual/BodyRig/CallPhone
-@onready var justin_visual: StaticBody3D = $JustinVisual
-@onready var justin_phone_prop: MeshInstance3D = $JustinVisual/BodyRig/CallPhone
+@onready var aioria_human_form: Node3D = $AioriaVisual/BodyRig/HumanForm
+@onready var aioria_demon_form: Node3D = $AioriaVisual/BodyRig/DemonForm
+@onready var aioria_blood_overlay: Node3D = $AioriaVisual/BodyRig/HumanForm/BloodFaceOverlay
+@onready var aioria_phone_prop: MeshInstance3D = $AioriaVisual/BodyRig/HumanForm/CallPhone
+@onready var aioria_nametag: Node3D = $AioriaVisual/Nametag3D
+@onready var justin_visual: CharacterBody3D = $JustinVisual
+@onready var justin_human_form: Node3D = $JustinVisual/BodyRig/HumanForm
+@onready var justin_demon_form: Node3D = $JustinVisual/BodyRig/DemonForm
+@onready var justin_phone_prop: MeshInstance3D = $JustinVisual/BodyRig/HumanForm/CallPhone
+@onready var justin_nametag: Node3D = $JustinVisual/Nametag3D
 
 var _phase: Act2Phase = Act2Phase.TALKING
 var _elapsed: float = 0.0
@@ -80,6 +90,7 @@ var _phone_grounded: bool = false
 var _second_voice_elapsed: float = 0.0
 var _fight_hits: int = 0
 var _angela_hits: int = 0
+var _justin_hits: int = 0
 var _aioria_hits: int = 0
 var _punch_cooldown: float = 0.0
 var _camera_shake: float = 0.0
@@ -95,12 +106,14 @@ var _angela_aura_particles: CPUParticles3D
 var _aioria_blood_particles: CPUParticles3D
 var _saw_aioria_blood: bool = false
 
-# Llamadas a la policía (Aioria cancelable si cae, Justin siempre logra llamar)
+# Llamadas a la policía y salida de Aioria tras la 2da dosis
+var _aioria_vanished: bool = false
+var _aioria_leave_timer: float = AIORIA_LEAVE_DELAY
 var _aioria_calling: bool = false
-var _aioria_call_timer: float = 6.2
+var _aioria_call_timer: float = 8.0
 var _aioria_call_cancelled: bool = false
 var _justin_calling: bool = false
-var _justin_call_timer: float = 5.4
+var _justin_call_timer: float = 10.5
 var _police_called_by_justin: bool = false
 var _police_called: bool = false
 
@@ -121,58 +134,88 @@ func _ready() -> void:
 	table_pizza_3.visible = GameState.pizzas_carried >= 3
 	phone_3d.visible = false
 	angela_demon_form.visible = false
+	aioria_demon_form.visible = false
+	justin_demon_form.visible = false
 	aioria_blood_overlay.visible = false
 	aioria_phone_prop.visible = false
 	justin_phone_prop.visible = false
 
 	_init_npcs()
 	_setup_morph_and_hallucination_fx()
-	_start_demon_idle_anim()
+	_start_loop_anim(angela_human_form, "Excited_Idle")
+	_start_loop_anim(angela_demon_form)
+	_start_loop_anim(aioria_demon_form)
+	_start_loop_anim(justin_human_form, "Idle")
+	_start_loop_anim(justin_demon_form, "idle")
 
 	hud.menu_requested.connect(_return_to_menu)
 	hud.action_pressed.connect(_on_contextual_action)
+	if GameState.body != null:
+		GameState.body.collapsed.connect(_on_body_collapsed)
+	hud.auto_glitch_text_enabled = false
+	GameState.trip_intensity = 0.28 if GameState.permanent_glitch_loop else 0.0
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
-		sm.start_horror_drone(0.12)
+		sm.stop_loops()
 
 	hud.set_objective(
 		"ACTO 2: Casa de Aioria Mujer — Con Angela, Aioria Mujer y Justin.",
 		"Ratón: Mirar la sala | [E] / Clic: Interactuar"
 	)
-	var intro_line: String = "\"¡¿Trajiste las 3 pizzas enteras?! Qué locura. Aquí tenemos los cuadros de LSD.\"" if GameState.pizzas_carried >= 3 else "\"Qué bueno que llegaron. Aquí tenemos los cuadros de LSD.\""
+	var intro_line: String = "\"¡¿Trajiste las 3 pizzas enteras?! Qué locura. Pasen, estuvimos un buen rato hablando aquí. Tenemos los cuadros de LSD.\"" if GameState.pizzas_carried >= 3 else "\"Estuvieron aquí un rato ya... tengan, los cuadros de LSD.\""
 	hud.set_subtitle("Aioria Mujer", intro_line)
 	hud.show_action_prompt("[E] TOMAR 1RA DOSIS DE LSD")
 
-	await hud.fade_from_black(0.4)
+	await hud.fade_from_black(0.65)
 
 
 func _init_npcs() -> void:
 	_npcs = [
-		_make_npc_state(angela_visual, "Angela", "angela", 1.72, -1.0, $AngelaVisual/BodyRig/HumanForm/Head),
-		_make_npc_state(aioria_visual, "Aioria Mujer", "aioria", 1.48, 1.0, $AioriaVisual/BodyRig/Head)
+		_make_npc_state(angela_visual, "Angela", "angela", 1.48, -1.0, $AngelaVisual/BodyRig),
+		_make_npc_state(aioria_visual, "Aioria Mujer", "aioria", 1.32, 1.0, $AioriaVisual/BodyRig),
+		_make_npc_state(justin_visual, "Justin", "justin", 1.42, 0.7, $JustinVisual/BodyRig)
 	]
 
 
-func _make_npc_state(body: CharacterBody3D, npc_name: String, role: String, speed: float, flank_sign: float, head_node: CSGBox3D) -> Dictionary:
+func _collect_flash_materials(root_node: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if root_node == null:
+		return out
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			if mi.mesh == null or cur.name == "CallPhone":
+				continue
+			for s_idx: int in mi.mesh.get_surface_count():
+				var mat := mi.get_active_material(s_idx) as StandardMaterial3D
+				if mat != null:
+					var dup := mat.duplicate() as StandardMaterial3D
+					mi.set_surface_override_material(s_idx, dup)
+					out.append({"mat": dup, "base": dup.albedo_color})
+	return out
+
+
+func _make_npc_state(body: CharacterBody3D, npc_name: String, role: String, speed: float, flank_sign: float, flash_root: Node3D) -> Dictionary:
 	var rig: Node3D = body.get_node("BodyRig") as Node3D
 	var col: CollisionShape3D = body.get_node("CollisionShape3D") as CollisionShape3D
 	var tag: Node3D = body.get_node_or_null("Nametag3D") as Node3D
-	var head_mat: StandardMaterial3D = null
-	if head_node != null and head_node.material is StandardMaterial3D:
-		head_mat = (head_node.material as StandardMaterial3D).duplicate() as StandardMaterial3D
-		head_node.material = head_mat
 	return {
 		"body": body,
 		"rig": rig,
 		"col": col,
 		"tag": tag,
-		"head_mat": head_mat,
-		"base_head_color": head_mat.albedo_color if head_mat != null else Color(0.96, 0.88, 0.83, 1.0),
+		"flash_mats": _collect_flash_materials(flash_root),
 		"name": npc_name,
 		"role": role,
 		"speed": speed,
 		"flank_sign": flank_sign,
+		"active": true,
+		"atk_cooldown": _rng.randf_range(0.7, 1.3),
 		"hit_stun": 0.0,
 		"flash_timer": 0.0,
 		"stagger_pitch": 0.0,
@@ -220,14 +263,14 @@ func _setup_morph_and_hallucination_fx() -> void:
 	_aioria_blood_particles.amount = 22
 	_aioria_blood_particles.lifetime = 0.85
 	_aioria_blood_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_aioria_blood_particles.emission_box_extents = Vector3(0.22, 0.08, 0.04)
+	_aioria_blood_particles.emission_box_extents = Vector3(0.085, 0.035, 0.015)
 	_aioria_blood_particles.direction = Vector3(0.0, -1.0, 0.08)
 	_aioria_blood_particles.spread = 10.0
 	_aioria_blood_particles.initial_velocity_min = 0.2
 	_aioria_blood_particles.initial_velocity_max = 0.55
 	_aioria_blood_particles.gravity = Vector3(0.0, -4.5, 0.0)
 	var drip_mesh := BoxMesh.new()
-	drip_mesh.size = Vector3(0.032, 0.07, 0.032)
+	drip_mesh.size = Vector3(0.018, 0.045, 0.018)
 	var drip_mat := StandardMaterial3D.new()
 	drip_mat.albedo_color = Color(0.72, 0.02, 0.03, 0.95)
 	drip_mat.emission_enabled = true
@@ -235,15 +278,17 @@ func _setup_morph_and_hallucination_fx() -> void:
 	drip_mat.emission_energy_multiplier = 0.4
 	drip_mesh.material = drip_mat
 	_aioria_blood_particles.mesh = drip_mesh
-	_aioria_blood_particles.position = Vector3(0.0, 1.34, 0.26)
-	aioria_visual.get_node("BodyRig").add_child(_aioria_blood_particles)
+	_aioria_blood_particles.position = Vector3(0.0, 1.48, 0.108)
+	aioria_human_form.add_child(_aioria_blood_particles)
 
 
-func _start_demon_idle_anim() -> void:
-	var ap := angela_demon_form.find_child("AnimationPlayer", true, false) as AnimationPlayer
+func _start_loop_anim(root_node: Node, preferred_anim: String = "") -> void:
+	if root_node == null:
+		return
+	var ap := root_node.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if ap == null or ap.get_animation_list().is_empty():
 		return
-	var anim_name: String = str(ap.get_animation_list()[0])
+	var anim_name: String = preferred_anim if (not preferred_anim.is_empty() and ap.has_animation(preferred_anim)) else str(ap.get_animation_list()[0])
 	var anim := ap.get_animation(anim_name)
 	if anim != null:
 		anim.loop_mode = Animation.LOOP_LINEAR
@@ -271,7 +316,7 @@ func _process(delta: float) -> void:
 		_second_voice_elapsed += delta
 		var sm: Node = get_node_or_null("/root/SoundManager")
 		if sm != null:
-			var voice_len: float = maxf(SECOND_LSD_VOICE.get_length(), 1.0)
+			var voice_len: float = maxf(SECOND_LSD_VOICE.get_length() + 12.0, 14.0)
 			var distort_prog: float = clampf(_second_voice_elapsed / voice_len, 0.0, 1.0)
 			sm.set_voice_distortion(distort_prog, _elapsed * 14.0)
 
@@ -300,7 +345,8 @@ func _update_progressive_transformation(delta: float) -> void:
 
 	# Halo vibra y se vuelve más agresivo a medida que Angela se transforma en ESSELYN.
 	angela_halo.rotation.z = sin(_elapsed * lerpf(3.0, 14.0, _morph_level)) * 0.16 * _morph_level
-	angela_halo.position.y = 1.72 + sin(_elapsed * 5.0) * 0.04 * _morph_level
+	var halo_base_y: float = 2.58 if _showing_demon else 1.78
+	angela_halo.position.y = halo_base_y + sin(_elapsed * 5.0) * 0.04 * _morph_level
 
 	# Iluminación de la sala se oscurece y tiñe progresivamente hacia rojo demoníaco.
 	var target_light_col: Color = Color(1.0, 0.94, 0.8).lerp(Color(1.0, 0.38, 0.35), clampf(_morph_level * 0.85, 0.0, 1.0))
@@ -322,21 +368,32 @@ func _update_progressive_transformation(delta: float) -> void:
 
 func _set_angela_demon_visible(show_demon: bool) -> void:
 	_showing_demon = show_demon
-	angela_human_form.visible = not show_demon
-	angela_demon_form.visible = show_demon
+	angela_halo.position.y = 2.58 if show_demon else 1.78
+	var angela_mid: String = "ESSELYN" if show_demon else "Angela?"
+	var angela_tag_col: Color = Color("#ff3b4a") if _morph_level >= 0.75 else (Color("#ff4d5a") if show_demon else (Color("#ffd84d") if _morph_level > 0.05 else Color.WHITE))
+	_apply_shapeshift_form(angela_human_form, angela_demon_form, angela_nametag, show_demon, "Angela", angela_mid, "ESSELYN", angela_tag_col)
 
+	var aioria_is_demon: bool = show_demon and _morph_level >= 0.28
+	var aioria_tag_col: Color = Color("#ff4d5a") if aioria_is_demon else (Color("#ffd84d") if _morph_level > 0.28 else Color.WHITE)
+	_apply_shapeshift_form(aioria_human_form, aioria_demon_form, aioria_nametag, aioria_is_demon, "Aioria Mujer", "Aioria? (Cambiaforma)" if aioria_is_demon else "Aioria Mujer", "CAMBIAFORMA", aioria_tag_col)
+
+	var justin_is_demon: bool = show_demon and _morph_level >= 0.32
+	var justin_tag_col: Color = Color("#ff4d5a") if justin_is_demon else (Color("#ffd84d") if _morph_level > 0.32 else Color.WHITE)
+	_apply_shapeshift_form(justin_human_form, justin_demon_form, justin_nametag, justin_is_demon, "Justin", "Justin? (Cambiaforma)" if justin_is_demon else "Justin", "CAMBIAFORMA", justin_tag_col)
+
+
+func _apply_shapeshift_form(human_n: Node3D, demon_n: Node3D, tag_n: Node3D, show_demon: bool, base_name: String, mid_name: String, full_name: String, tag_col: Color) -> void:
+	human_n.visible = not show_demon
+	demon_n.visible = show_demon
+	if tag_n == null:
+		return
 	if _morph_level >= 0.75:
-		angela_nametag.display_name = "ESSELYN"
-		angela_nametag.set_tag_color(Color("#ff3b4a"))
+		tag_n.display_name = full_name if show_demon else mid_name
 	elif _morph_level >= 0.35:
-		angela_nametag.display_name = "ESSELYN" if show_demon else "Angela?"
-		angela_nametag.set_tag_color(Color("#ff4d5a") if show_demon else Color("#ffd84d"))
-	elif _morph_level > 0.05:
-		angela_nametag.display_name = "Angela?"
-		angela_nametag.set_tag_color(Color("#ffd84d"))
+		tag_n.display_name = mid_name
 	else:
-		angela_nametag.display_name = "Angela"
-		angela_nametag.set_tag_color(Color.WHITE)
+		tag_n.display_name = base_name
+	tag_n.set_tag_color(tag_col)
 
 
 func _check_aioria_gaze() -> void:
@@ -356,14 +413,19 @@ func _update_police_calls(delta: float) -> void:
 	if _phase != Act2Phase.FIGHT_NPCS:
 		return
 
-	if _aioria_calling and not _aioria_call_cancelled:
+	if not _aioria_vanished:
+		_aioria_leave_timer -= delta
+		if _aioria_leave_timer <= 0.0:
+			_vanish_aioria_for_food()
+
+	if _aioria_calling and not _aioria_call_cancelled and not _aioria_vanished:
 		_aioria_call_timer -= delta
 		if _aioria_call_timer <= 0.0:
 			_aioria_calling = false
 			_police_called = true
 			hud.show_body_toast("Aioria Mujer llamó a la policía", Color("#7de2ff"))
 
-	if _justin_calling and not _police_called_by_justin:
+	if _justin_calling and not _police_called_by_justin and not _is_role_down("justin"):
 		_justin_call_timer -= delta
 		if _justin_call_timer <= 0.0:
 			_justin_calling = false
@@ -383,7 +445,7 @@ func _physics_process(delta: float) -> void:
 	if _phase == Act2Phase.FIGHT_NPCS:
 		var closest_dist: float = 99.0
 		for npc: Dictionary in _npcs:
-			if bool(npc["knocked_down"]):
+			if not bool(npc["active"]) or bool(npc["knocked_down"]):
 				continue
 			var body: CharacterBody3D = npc["body"]
 			closest_dist = minf(closest_dist, body.global_position.distance_to(player.global_position))
@@ -423,6 +485,8 @@ func _step_npcs_physics(delta: float) -> void:
 	var p_pos: Vector3 = player.global_position
 	for i: int in _npcs.size():
 		var npc: Dictionary = _npcs[i]
+		if not bool(npc["active"]):
+			continue
 		var body: CharacterBody3D = npc["body"]
 		var rig: Node3D = npc["rig"]
 
@@ -485,8 +549,16 @@ func _step_npcs_physics(delta: float) -> void:
 		var dist: float = to_player.length()
 		_turn_body_towards(body, p_pos, delta * 6.5)
 
-		# Angela intenta acercarse a abrazarlo; Aioria mantiene distancia media si está llamando.
-		var desired_stop: float = NPC_STOP_DISTANCE if str(npc["role"]) == "angela" else 2.05
+		if _phase == Act2Phase.FIGHT_NPCS and dist <= NPC_ATTACK_RANGE:
+			var acd: float = float(npc["atk_cooldown"]) - delta
+			if acd <= 0.0:
+				npc["atk_cooldown"] = NPC_ATTACK_COOLDOWN
+				_npc_attack_player(npc)
+			else:
+				npc["atk_cooldown"] = acd
+
+		# Todos se acercan a contenerlo; Aioria se acerca un instante antes de irse a comprar comida.
+		var desired_stop: float = NPC_STOP_DISTANCE
 		if dist > desired_stop:
 			var move_dir: Vector3 = to_player / maxf(dist, 0.001)
 			if body.global_position.z < -0.9 and p_pos.z > -1.2 and absf(body.global_position.x + 0.2) < 1.15:
@@ -495,7 +567,7 @@ func _step_npcs_physics(delta: float) -> void:
 				move_dir = (move_dir + Vector3(float(npc["flank_sign"]) * 0.85, 0.0, 0.0)).normalized()
 
 			for j: int in _npcs.size():
-				if i == j or bool(_npcs[j]["knocked_down"]):
+				if i == j or not bool(_npcs[j]["active"]) or bool(_npcs[j]["knocked_down"]):
 					continue
 				var other_body: CharacterBody3D = _npcs[j]["body"]
 				var away := Vector3(body.global_position.x - other_body.global_position.x, 0.0, body.global_position.z - other_body.global_position.z)
@@ -548,9 +620,12 @@ func _update_npc_visuals(delta: float) -> void:
 		if flash_t > 0.0:
 			flash_t = maxf(0.0, flash_t - delta)
 			npc["flash_timer"] = flash_t
-			var h_mat: StandardMaterial3D = npc["head_mat"]
-			if h_mat != null:
-				h_mat.albedo_color = (npc["base_head_color"] as Color).lerp(Color(1.0, 0.22, 0.22, 1.0), clampf(flash_t / 0.16, 0.0, 1.0))
+			var flash_alpha: float = clampf(flash_t / 0.16, 0.0, 1.0)
+			for entry: Dictionary in npc["flash_mats"]:
+				var mat := entry["mat"] as StandardMaterial3D
+				var base_col := entry["base"] as Color
+				if mat != null:
+					mat.albedo_color = base_col.lerp(Color(1.0, 0.22, 0.22, base_col.a), flash_alpha)
 
 		if bool(npc["knocked_down"]):
 			continue
@@ -580,6 +655,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_try_punch_input()
 		return
 
+	if _phase == Act2Phase.GAME_OVER:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			_retry_act2()
+		return
+
 	if _phase == Act2Phase.KNOCKDOWN_REALIZATION or _phase == Act2Phase.DONE:
 		return
 
@@ -597,6 +677,8 @@ func _on_contextual_action() -> void:
 			_throw_phone_at_wall()
 		Act2Phase.FIGHT_NPCS:
 			_try_punch_input()
+		Act2Phase.GAME_OVER:
+			_retry_act2()
 
 
 func _try_punch_input() -> void:
@@ -614,48 +696,33 @@ func _take_first_dose() -> void:
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
-		sm.play_beep(440.0, 660.0)
+		sm.play_beep(440.0, 520.0)
 
-	_trip = 0.14
-	GameState.trip_intensity = _trip
-	hud.set_subtitle("Angela", "\"Tranquilo Patrick, aquí estamos Justin, Aioria Mujer y yo cuidándote...\"")
+	# Con la 1ra dosis no siente efecto ni escucha el "2, 2, 2 / 3, 3, 3". Todo empieza tras la 2da.
+	_trip = 0.0
+	GameState.trip_intensity = 0.28 if GameState.permanent_glitch_loop else 0.0
+	hud.set_subtitle("Angela", "\"Tranquilo Patrick, aquí estamos Justin, Aioria Mujer y yo... ¿Sientes algo?\"")
 
-	await get_tree().create_timer(0.8).timeout
-	if not is_inside_tree() or _phase != Act2Phase.FIRST_DOSE:
-		return
-
-	if sm != null:
-		_voice_clip_cb = func(idx: int) -> void:
-			if not is_inside_tree() or _phase != Act2Phase.FIRST_DOSE:
-				return
-			if idx >= 0 and idx < FIRST_LSD_WHISPERS.size():
-				hud.spawn_glitch_text(FIRST_LSD_WHISPERS[idx], Color("#00ff47"))
-				_trip = minf(0.26, _trip + 0.03)
-				GameState.trip_intensity = _trip
-		sm.voice_clip_started.connect(_voice_clip_cb)
-		sm.play_voice_queue(FIRST_LSD_VOICES, 0.25)
-		await sm.voice_queue_finished
-		if is_instance_valid(sm) and sm.voice_clip_started.is_connected(_voice_clip_cb):
-			sm.voice_clip_started.disconnect(_voice_clip_cb)
-	else:
-		await get_tree().create_timer(2.4).timeout
-
+	await get_tree().create_timer(2.4).timeout
 	if not is_inside_tree() or _phase != Act2Phase.FIRST_DOSE:
 		return
 
 	_phase = Act2Phase.WAIT_SECOND_DOSE
-	hud.set_subtitle("Patrick", "\"Esto no hace efecto... me voy a tomar otro cuadro.\"")
+	hud.set_subtitle("Patrick", "\"No siento nada... esto no me pegó. Me voy a tomar el segundo cuadro.\"")
 	hud.show_action_prompt("[E] TOMAR 2DA DOSIS (OBLIGATORIO)", true)
 
 
 func _start_psychosis_phone() -> void:
 	_phase = Act2Phase.PSYCHOSIS
 	_second_voice_elapsed = 0.0
+	_trip = 0.28
+	GameState.trip_intensity = _trip
 	_morph_level = 0.22
 	_demon_flash_cooldown = 0.9
 	hud.hide_action_prompt()
 	lsd_tab_2.visible = false
 	hud.show_lsd_dose_popup(2)
+	hud.auto_glitch_text_enabled = true
 
 	# Activa auras oscuras en Angela, cambia su nombre a "Angela?" y dispara la alucinación de sangre en Aioria Mujer.
 	if _angela_aura_particles != null:
@@ -671,13 +738,23 @@ func _start_psychosis_phone() -> void:
 		sm.start_horror_drone(0.58)
 		sm.play_phone_ring()
 		sm.set_voice_distortion(0.0)
-		sm.play_voice(SECOND_LSD_VOICE, 2.0, 1.0)
+		var all_voices: Array[AudioStream] = []
+		all_voices.append_array(FIRST_LSD_VOICES)
+		all_voices.append(SECOND_LSD_VOICE)
+		_voice_clip_cb = func(idx: int) -> void:
+			if not is_inside_tree() or _phase < Act2Phase.PSYCHOSIS or _phase >= Act2Phase.KNOCKDOWN_REALIZATION:
+				return
+			if idx >= 0 and idx < FIRST_LSD_WHISPERS.size():
+				hud.spawn_glitch_text(FIRST_LSD_WHISPERS[idx], Color("#00ff47"))
+		if _voice_clip_cb.is_valid() and not sm.voice_clip_started.is_connected(_voice_clip_cb):
+			sm.voice_clip_started.connect(_voice_clip_cb)
+		sm.play_voice_queue(all_voices, 0.22)
 
 	hud.set_objective(
 		"¡PSICOSIS! Ves auras oscuras en Angela — lanza el teléfono contra la pared.",
 		"[E] / Espacio / Clic: ¡Tirar teléfono contra la pared!"
 	)
-	hud.set_subtitle("Angela?", "\"¿Pero qué pasa, Patrick? ¿Por qué me miras así?\"", false, "#ffd84d")
+	hud.set_subtitle("Aioria Mujer", "\"¿Pero qué pasa, Patrick? Voy rápido a comprar comida para bajarte esto...\"", false, "#ffd84d")
 
 	hud.show_phone(CORRUPTED_MESSAGES, "??:??", "ERR%", true)
 	hud.set_phone_corrupted(true)
@@ -719,7 +796,7 @@ func _throw_phone_at_wall() -> void:
 	hud.spawn_glitch_text("ESSELYN", Color("#ff3b4a"))
 	hud.set_subtitle("Angela?", "\"¡Patrick! ¿Por qué rompiste tu teléfono?! ¡Ven, cálmate!\"", true)
 
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(2.8).timeout
 	if not is_inside_tree() or _phase != Act2Phase.THROWING:
 		return
 
@@ -730,17 +807,20 @@ func _start_npc_fight() -> void:
 	_phase = Act2Phase.FIGHT_NPCS
 	_fight_hits = 0
 	_angela_hits = 0
+	_justin_hits = 0
 	_aioria_hits = 0
+	_aioria_vanished = false
+	_aioria_leave_timer = AIORIA_LEAVE_DELAY
 	_punch_cooldown = 0.0
 	_morph_level = maxf(_morph_level, 0.42)
 
-	# Aioria Mujer y Justin intentan pedir ayuda a la policía.
+	# Aioria Mujer se va tras la 2da dosis a comprar comida; Justin y Angela se quedan en la locura.
 	_aioria_calling = true
-	_aioria_call_timer = 5.5
+	_aioria_call_timer = 8.0
 	_aioria_call_cancelled = false
 	aioria_phone_prop.visible = true
 	_justin_calling = true
-	_justin_call_timer = 7.5
+	_justin_call_timer = 10.5
 	_police_called_by_justin = false
 	justin_phone_prop.visible = true
 
@@ -752,16 +832,16 @@ func _start_npc_fight() -> void:
 
 	player.set_static_mode(false)
 	player.head_bob_enabled = true
-	player.move_speed = 3.8
+	player.move_speed = 3.1
 	player.set_mouse_captured(true)
 
 	hud.set_hands_mode("pelea_1")
 	hud.set_hands_motion(0.0, 0.0, 0.35)
 	hud.set_objective(
-		"¡PELEA! Angela? se transforma al acercarse — Aioria y Justin llaman a la policía.",
+		"¡PELEA! Los tres te atacan — puedes golpear a Angela, Justin o Aioria.",
 		"WASD: Moverse | Ratón: Apuntar | Clic / [E]: Golpear"
 	)
-	hud.set_subtitle("Aioria Mujer", "\"¡Patrick, basta! ¡Voy a llamar a la policía!\"", true)
+	hud.set_subtitle("Aioria Mujer", "\"¡Patrick, basta! ¡Salgo a comprar comida y pedir ayuda!\"", true)
 	hud.show_action_prompt("[CLIC / E] ¡GOLPEAR! (0/%d)" % REQUIRED_ANGELA_HITS, true)
 
 
@@ -777,7 +857,7 @@ func _find_punch_target() -> Dictionary:
 	if not hit.is_empty():
 		var col: Object = hit["collider"]
 		for npc: Dictionary in _npcs:
-			if npc["body"] == col and not bool(npc["knocked_down"]):
+			if npc["body"] == col and bool(npc["active"]) and not bool(npc["knocked_down"]):
 				return {
 					"npc": npc,
 					"point": hit["position"],
@@ -788,7 +868,7 @@ func _find_punch_target() -> Dictionary:
 	var best_npc: Dictionary = {}
 	var best_score: float = -1.0
 	for npc: Dictionary in _npcs:
-		if bool(npc["knocked_down"]):
+		if not bool(npc["active"]) or bool(npc["knocked_down"]):
 			continue
 		var body: CharacterBody3D = npc["body"]
 		var chest: Vector3 = body.global_position + Vector3(0.0, 1.12, 0.0)
@@ -854,17 +934,21 @@ func _punch_npc() -> void:
 		sm.play_hurt()
 
 	var is_aioria_down: bool = false
+	var is_justin_down: bool = false
 	var is_angela_final: bool = false
 
 	if role == "aioria":
 		_aioria_hits += 1
 		is_aioria_down = _aioria_hits >= AIORIA_KNOCKDOWN_HITS
+	elif role == "justin":
+		_justin_hits += 1
+		is_justin_down = _justin_hits >= JUSTIN_KNOCKDOWN_HITS
 	else:
 		_angela_hits += 1
 		_morph_level = clampf(0.42 + float(_angela_hits) * 0.145, 0.42, 1.0)
 		is_angela_final = _angela_hits >= REQUIRED_ANGELA_HITS
 
-	var heavy: bool = is_aioria_down or is_angela_final
+	var heavy: bool = is_aioria_down or is_justin_down or is_angela_final
 	_camera_shake = 0.55 if heavy else 0.3
 	target_npc["flash_timer"] = 0.22 if heavy else 0.16
 	target_npc["stagger_pitch"] = -0.45
@@ -876,25 +960,40 @@ func _punch_npc() -> void:
 	target_body.velocity.x = punch_dir_xz.x * knock_speed
 	target_body.velocity.z = punch_dir_xz.z * knock_speed
 	target_body.velocity.y = 1.65 if heavy else 1.15
-	target_npc["hit_stun"] = 0.52
+	target_npc["hit_stun"] = 0.58
 
 	if GameState.body != null and _fight_hits == 2:
 		GameState.body.apply_trauma(BodySystem.Limb.LEFT_ARM, 10.0, 0.0, 0.0, 10.0)
 
-	# Si tumba a Aioria Mujer: cancela su llamada, pero Justin igual logra llamar a la policía.
 	if is_aioria_down:
 		_knock_down_npc_body(target_npc)
 		_aioria_calling = false
 		_aioria_call_cancelled = true
 		aioria_phone_prop.visible = false
-		_justin_call_timer = minf(_justin_call_timer, 1.4)
-		hud.show_body_toast("Aioria cayó — llamada cancelada (Justin sigue llamando)", Color("#ffd147"))
-		hud.set_subtitle("Justin", "\"¡Aioria!! ¡Patrick la tiraste! ¡Tranquila, ya estoy llamando yo a la policía!\"", false, "#7de2ff")
+		_justin_call_timer = minf(_justin_call_timer, 1.8)
+		hud.show_body_toast("Aioria cayó — Justin sigue llamando", Color("#ffd147"))
+		hud.set_subtitle("Justin", "\"¡Aioria!! ¡Patrick la tiraste! ¡Tranquila, ya llamo a la policía!\"", false, "#7de2ff")
+		return
+
+	if is_justin_down:
+		_knock_down_npc_body(target_npc)
+		_justin_calling = false
+		justin_phone_prop.visible = false
+		_police_called = true
+		hud.spawn_glitch_text("JUSTIN CAYÓ", Color("#ff4d5a"))
+		hud.set_subtitle("ESSELYN", "\"¡SOLO QUEDAMOS TÚ Y YO, PATRICK!\"", true)
 		return
 
 	if role == "aioria":
 		hud.spawn_glitch_text("NO LLAMES", Color("#ff4d5a"))
-		hud.set_subtitle("Aioria Mujer", "\"¡Auch! ¡Suéltame! ¡Necesitamos ayuda!\"", true)
+		hud.set_subtitle("Aioria Mujer", "\"¡Auch! ¡Suéltame! ¡Voy a salir a buscar ayuda!\"", true)
+		if _aioria_hits >= 1:
+			_aioria_leave_timer = minf(_aioria_leave_timer, 1.4)
+		return
+
+	if role == "justin":
+		hud.spawn_glitch_text("CAMBIAFORMA", Color("#ff4d5a"))
+		hud.set_subtitle("Justin", "\"¡Patrick, para! ¡Nos vas a matar, reacciona!\"", true, "#7de2ff")
 		return
 
 	# Golpes a Angela -> aceleran la transformación hacia ESSELYN.
@@ -919,6 +1018,11 @@ func _knock_down_npc_body(npc: Dictionary) -> void:
 	npc["fall_angle"] = -0.18
 	npc["fall_vel"] = -2.8
 	npc["hit_floor"] = false
+	var rig: Node3D = npc["rig"]
+	if rig != null:
+		for child: Node in rig.find_children("*", "AnimationPlayer", true, false):
+			if child is AnimationPlayer:
+				(child as AnimationPlayer).pause()
 	var col: CollisionShape3D = npc["col"]
 	if col != null:
 		col.rotation.x = deg_to_rad(90.0)
@@ -956,7 +1060,7 @@ func _trigger_final_knockdown(fallen_npc: Dictionary) -> void:
 
 	hud.set_subtitle("Patrick", "\"Oh no...\"", false)
 
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(3.0).timeout
 	if not is_inside_tree() or _phase != Act2Phase.KNOCKDOWN_REALIZATION:
 		return
 
@@ -966,13 +1070,77 @@ func _trigger_final_knockdown(fallen_npc: Dictionary) -> void:
 	if sm != null:
 		sm.play_demon_burst(DEMON_VOICE_STREAM, 1.2)
 	var collapse_tw: Tween = create_tween()
-	collapse_tw.tween_property(player.camera, "rotation:z", deg_to_rad(22.0), 0.75)
+	collapse_tw.tween_property(player.camera, "rotation:z", deg_to_rad(22.0), 1.0)
 
-	await get_tree().create_timer(0.95).timeout
+	await get_tree().create_timer(1.4).timeout
 	if not is_inside_tree() or _phase != Act2Phase.KNOCKDOWN_REALIZATION:
 		return
 
 	_finish_act2_blackout()
+
+
+func _is_role_down(role: String) -> bool:
+	for npc: Dictionary in _npcs:
+		if str(npc["role"]) == role:
+			return (not bool(npc["active"])) or bool(npc["knocked_down"])
+	return false
+
+
+func _vanish_aioria_for_food() -> void:
+	if _aioria_vanished:
+		return
+	_aioria_vanished = true
+	_aioria_calling = false
+	_aioria_call_cancelled = true
+	aioria_phone_prop.visible = false
+	aioria_blood_overlay.visible = false
+	if _aioria_blood_particles != null:
+		_aioria_blood_particles.emitting = false
+	for npc: Dictionary in _npcs:
+		if str(npc["role"]) == "aioria":
+			if bool(npc["knocked_down"]):
+				return
+			npc["active"] = false
+			var body: CharacterBody3D = npc["body"]
+			var col: CollisionShape3D = npc["col"]
+			body.visible = false
+			if col != null:
+				col.set_deferred("disabled", true)
+			break
+	hud.spawn_glitch_text("¿DÓNDE ESTÁ AIORIA?", Color("#ffd84d"))
+	hud.set_subtitle("Patrick", "\"Aioria Mujer salió por comida... ¡y ahora solo me rodean Angela y Justin!\"", true)
+
+
+func _npc_attack_player(npc: Dictionary) -> void:
+	if _phase != Act2Phase.FIGHT_NPCS or player.is_dashing_invuln():
+		return
+	var role: String = str(npc["role"])
+	var dmg: float = 12.0 if role == "angela" else (10.0 if role == "justin" else 8.0)
+	var bleed: float = 0.85 if role != "aioria" else 0.45
+	if GameState.body != null:
+		GameState.body.apply_random_limb_trauma(dmg, bleed, 0.14, 11.0)
+	hud.flash_damage()
+	_camera_shake = maxf(_camera_shake, 0.42)
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_hurt()
+
+
+func _on_body_collapsed(_cause: String) -> void:
+	if _phase != Act2Phase.FIGHT_NPCS:
+		return
+	_phase = Act2Phase.GAME_OVER
+	hud.hide_phone()
+	hud.set_hands_mode("none")
+	player.set_static_mode(true, false)
+	hud.set_subtitle("CAÍSTE", "\"Te superaron entre golpes y caos... Pulsa [E] para reintentar.\"", true)
+	hud.show_action_prompt("[E] REINTENTAR ACTO 2", true)
+
+
+func _retry_act2() -> void:
+	if GameState.body != null:
+		GameState.body.recover_for_retry()
+	GameState.go_to_scene(GameState.ACT2_HOUSE_SCENE, 2)
 
 
 func _spawn_blood_particles(world_pos: Vector3, surface_normal: Vector3, punch_dir: Vector3, amount: int) -> void:
@@ -1057,6 +1225,8 @@ func _finish_act2_blackout() -> void:
 
 
 func _exit_tree() -> void:
+	if GameState.body != null and GameState.body.collapsed.is_connected(_on_body_collapsed):
+		GameState.body.collapsed.disconnect(_on_body_collapsed)
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		if _voice_clip_cb.is_valid() and sm.voice_clip_started.is_connected(_voice_clip_cb):

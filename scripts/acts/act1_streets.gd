@@ -3,9 +3,9 @@ extends Node3D
 
 const PIZZA_START_Z: float = -30.0
 const PIZZA_END_Z: float = -62.0
-const PIZZA_SPEED: float = 4.9
-const PIZZA_END_SPEED: float = 3.65
-const NORMAL_SPEED: float = 6.5
+const PIZZA_SPEED: float = 3.55
+const PIZZA_END_SPEED: float = 2.75
+const NORMAL_SPEED: float = 4.4
 const SAFE_BALANCE_LIMIT: float = 0.35
 const DROP_BALANCE_LIMIT: float = 0.48
 
@@ -17,8 +17,12 @@ const DROP_BALANCE_LIMIT: float = 0.48
 @onready var medkit_pickup: Area3D = $MedkitPickup
 @onready var exit_area: Area3D = $ExitArea
 @onready var bus_return_area: Area3D = $BusReturnArea
+@onready var home_safe_area: Area3D = $HomeSafeArea
 @onready var fallen_pizza: Sprite3D = $FallenPizza
 @onready var good_ending_layer: CanvasLayer = $GoodEndingLayer
+@onready var good_tag_label: Label = $GoodEndingLayer/Center/Panel/VBox/TagLabel
+@onready var good_title_label: Label = $GoodEndingLayer/Center/Panel/VBox/TitleLabel
+@onready var good_desc_label: Label = $GoodEndingLayer/Center/Panel/VBox/DescLabel
 @onready var good_stats_label: Label = $GoodEndingLayer/Center/Panel/VBox/StatsLabel
 @onready var good_replay_button: Button = $GoodEndingLayer/Center/Panel/VBox/Buttons/ReplayButton
 @onready var good_menu_button: Button = $GoodEndingLayer/Center/Panel/VBox/Buttons/MenuButton
@@ -27,6 +31,7 @@ var _in_gatorade_zone: bool = false
 var _in_pizza_zone: bool = false
 var _in_medkit_zone: bool = false
 var _in_bus_return_zone: bool = false
+var _in_home_safe_zone: bool = false
 var _has_gatorade: bool = false
 var _has_pizzas: bool = false
 var _has_medkit: bool = false
@@ -34,9 +39,10 @@ var _pizza_dropped: bool = false
 var _balance: float = 0.0
 var _balance_vel: float = 0.0
 var _gust_dir: float = 1.0
-var _gust_timer: float = 0.85
-var _stumble_timer: float = 1.4
+var _gust_timer: float = 1.05
+var _stumble_timer: float = 1.7
 var _warn_stage: int = 0
+var _sick_elapsed: float = 0.0
 var _transitioning: bool = false
 var _rng := RandomNumberGenerator.new()
 
@@ -59,6 +65,8 @@ func _ready() -> void:
 	medkit_pickup.body_exited.connect(_on_medkit_exited)
 	bus_return_area.body_entered.connect(_on_bus_return_entered)
 	bus_return_area.body_exited.connect(_on_bus_return_exited)
+	home_safe_area.body_entered.connect(_on_home_safe_entered)
+	home_safe_area.body_exited.connect(_on_home_safe_exited)
 	exit_area.body_entered.connect(_on_exit_entered)
 	good_replay_button.pressed.connect(_on_good_replay_pressed)
 	good_menu_button.pressed.connect(func() -> void: GameState.go_to_menu())
@@ -71,15 +79,20 @@ func _ready() -> void:
 		sm.start_street_ambient()
 
 	hud.set_hands_mode("walk")
+	hud.auto_glitch_text_enabled = false
+	GameState.trip_intensity = 0.28 if GameState.permanent_glitch_loop else 0.04
 	hud.set_objective(
-		"ACTO 1 (Calles): Camina, recoge el Gatorade y las 3 pizzas.",
+		"ACTO 1 (Gran Vía): Camina, recoge el Gatorade y las 3 pizzas.",
 		"WASD / Flechas: Caminar | Ratón: Mirar | A / D: Equilibrar pizzas | Esc: Liberar ratón"
 	)
-	hud.set_subtitle("Patrick", "\"Diablos, no tengo dinero ni para el metro... o me voy al hostal en el bus o camino.\"")
-	await hud.fade_from_black(0.35)
+	hud.set_subtitle("Patrick", "\"Diablos, no tengo dinero ni para el metro... o me devuelvo al bus o camino por las calles rumbo a casa de Angela.\"")
+	await hud.fade_from_black(0.6)
 
 
 func _process(delta: float) -> void:
+	_sick_elapsed += delta
+	if not _transitioning:
+		GameState.trip_intensity = 0.28 if GameState.permanent_glitch_loop else (0.04 + sin(_sick_elapsed * 1.1) * 0.02)
 	if not _has_gatorade and gatorade_visual.visible:
 		gatorade_visual.rotation.y += delta * 2.0
 	if not _has_medkit and medkit_pickup.visible:
@@ -102,8 +115,9 @@ func _physics_process(delta: float) -> void:
 
 	var walk_speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / NORMAL_SPEED, 0.0, 1.0)
 	if not _has_pizzas or _pizza_dropped:
-		player.head.rotation.z = lerpf(player.head.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		hud.set_hands_motion(walk_speed_norm, 0.0, 0.0)
+		var nausea_sway: float = sin(_sick_elapsed * 1.7) * 0.022 if _sick_elapsed > 1.0 else 0.0
+		player.head.rotation.z = lerpf(player.head.rotation.z, nausea_sway, clampf(delta * 5.0, 0.0, 1.0))
+		hud.set_hands_motion(walk_speed_norm, 0.0, 0.06)
 		return
 
 	var prog: float = get_pizza_progress()
@@ -193,6 +207,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_contextual_interact() -> void:
 	if _in_bus_return_zone:
 		_return_to_bus_good_ending()
+	elif _in_home_safe_zone:
+		_try_home_pizza_gatorade_ending()
 	elif _in_gatorade_zone and not _has_gatorade:
 		_collect_gatorade()
 	elif _in_pizza_zone and not _has_pizzas:
@@ -204,6 +220,11 @@ func _handle_contextual_interact() -> void:
 func _refresh_nearby_prompt() -> void:
 	if _in_bus_return_zone:
 		hud.show_action_prompt("[E] SUBIR DE VUELTA AL AUTOBÚS (Ir al hostal)", true)
+	elif _in_home_safe_zone:
+		if _has_gatorade and _has_pizzas:
+			hud.show_action_prompt("[E] IRTE A CASA CON PIZZA Y GATORADE (Final Feliz 2)", true)
+		else:
+			hud.show_action_prompt("TE FALTA PIZZA Y GATORADE PARA IRTE A CASA", false)
 	elif _in_gatorade_zone and not _has_gatorade:
 		hud.show_action_prompt("[E] RECOGER GATORADE")
 	elif _in_pizza_zone and not _has_pizzas:
@@ -318,8 +339,8 @@ func _collect_medkit() -> void:
 	medkit_pickup.set_deferred("monitoring", false)
 	hud.hide_action_prompt()
 	if GameState.body != null:
-		GameState.body.add_supplies(1, 1, 1)
-		hud.show_body_toast("+1 Venda, +1 Férula, +1 Calmante", Color("#00ff47"))
+		GameState.body.add_supplies(1, 0, 0)
+		hud.show_body_toast("+1 Venda", Color("#00ff47"))
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.play_heal()
@@ -354,7 +375,44 @@ func _on_bus_return_exited(body: Node3D) -> void:
 	_refresh_nearby_prompt()
 
 
+func _on_home_safe_entered(body: Node3D) -> void:
+	if body != player or _transitioning:
+		return
+	_in_home_safe_zone = true
+	_refresh_nearby_prompt()
+
+
+func _on_home_safe_exited(body: Node3D) -> void:
+	if body != player:
+		return
+	_in_home_safe_zone = false
+	_refresh_nearby_prompt()
+
+
+func _try_home_pizza_gatorade_ending() -> void:
+	if not _has_gatorade or not _has_pizzas:
+		hud.set_subtitle("Patrick", "\"Si me voy a casa ahora quiero llevarme primero el Gatorade y las pizzas...\"")
+		return
+	_show_happy_ending(
+		6,
+		"\"Paso de ir donde Aioria sintiéndome así... me llevo el Gatorade y las pizzas a casa.\"",
+		"FINAL 6/6 DESBLOQUEADO",
+		"FINAL FELIZ 2: PIZZA Y GATORADE A CASA",
+		"Escuchaste tu mal presentimiento en Gran Vía. Regresaste sano y salvo a tu casa con tu Gatorade rojo y tus pizzas, evitando toda la locura."
+	)
+
+
 func _return_to_bus_good_ending() -> void:
+	_show_happy_ending(
+		5,
+		"\"Mejor me vuelvo al autobús y voy directo al hostal... paso de líos hoy.\"",
+		"FINAL 5/6 DESBLOQUEADO",
+		"FINAL FELIZ 1: VOLVISTE AL AUTOBÚS",
+		"Decidiste dar media vuelta y regresar al autobús nocturno antes de caer en la pesadilla. Tus hermanos ya pagaron el hostal; esta noche llegas sano y salvo."
+	)
+
+
+func _show_happy_ending(ending_id: int, sub_text: String, tag_text: String, title_text: String, desc_text: String) -> void:
 	if _transitioning:
 		return
 	_transitioning = true
@@ -363,14 +421,21 @@ func _return_to_bus_good_ending() -> void:
 	hud.set_hands_mode("none")
 	hud.hide_center_meter()
 	hud.hide_action_prompt()
-	GameState.unlock_ending(5)
-	good_stats_label.text = "Finales descubiertos: %d / 5" % GameState.get_unlocked_endings().size()
-	hud.set_subtitle("Patrick", "\"Mejor me vuelvo al autobús y voy directo al hostal... paso de líos hoy.\"")
+	GameState.unlock_ending(ending_id)
+	GameState.trip_intensity = 0.0
+	good_tag_label.text = tag_text
+	good_title_label.text = title_text
+	good_desc_label.text = desc_text
+	good_stats_label.text = "Finales descubiertos: %d / 6" % GameState.get_unlocked_endings().size()
+	hud.set_subtitle("Patrick", sub_text)
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
-		sm.start_bus_engine()
+		if ending_id == 5:
+			sm.start_bus_engine()
+		else:
+			sm.stop_loops()
 		sm.play_heal()
-	await hud.fade_to_black(0.45)
+	await hud.fade_to_black(0.6)
 	if not is_inside_tree():
 		return
 	good_ending_layer.visible = true
@@ -378,7 +443,7 @@ func _return_to_bus_good_ending() -> void:
 
 func _on_good_replay_pressed() -> void:
 	GameState.reset_run_state()
-	GameState.go_to_scene(GameState.ACT1_BUS_SCENE, 1)
+	GameState.go_to_scene(GameState.ACT1_STREETS_SCENE, 1)
 
 
 func _on_exit_entered(body: Node3D) -> void:
@@ -404,14 +469,14 @@ func _on_exit_entered(body: Node3D) -> void:
 		if sm != null:
 			sm.play_beep(660.0, 1180.0)
 			sm.play_heal()
-		hud.set_subtitle("Patrick", "\"¡NO PUEDE SER! ¡Llegué con las 3 pizzas enteras! ...Ahí está la casa de Aioria Mujer.\"")
+		hud.set_subtitle("Patrick", "\"¡NO PUEDE SER! ¡Llegué con las 3 pizzas enteras! ...Ahí está la casa de Angela.\"")
 		await get_tree().create_timer(2.4).timeout
 		if not is_inside_tree():
 			return
 	else:
-		hud.set_subtitle("Patrick", "\"Ahí está la casa de Aioria Mujer...\"")
+		hud.set_subtitle("Patrick", "\"Ahí está la casa de Angela...\"")
 
 	await hud.fade_to_black(0.6)
 	if not is_inside_tree():
 		return
-	GameState.go_to_scene(GameState.ACT2_HOUSE_SCENE, 2)
+	GameState.go_to_scene(GameState.PROLOGUE_DAY1_SCENE, 1)

@@ -6,6 +6,19 @@ signal voice_queue_finished
 
 const MIX_RATE: float = 22050.0
 const BUFFER_SECONDS: float = 0.22
+const SHOTGUN_BLAST_STREAM: AudioStream = preload("res://assets/audio/escopeta/shotgun_blast.ogg")
+const SHOTGUN_PUMP_STREAM: AudioStream = preload("res://assets/audio/escopeta/shotgun_pump.ogg")
+const BARK_VOICE_STREAM: AudioStream = preload("res://assets/audio/voces/otras voces/ladrido.ogg")
+const HAUNT_VOICE_STREAMS: Array[AudioStream] = [
+	preload("res://assets/audio/voces/otras voces/ay ay.ogg"),
+	preload("res://assets/audio/voces/otras voces/es comun.ogg"),
+	preload("res://assets/audio/voces/otras voces/i_hate_people.ogg"),
+	BARK_VOICE_STREAM,
+	preload("res://assets/audio/voces/otras voces/me_encanta6.ogg"),
+	preload("res://assets/audio/voces/otras voces/mira.ogg"),
+	preload("res://assets/audio/voces/otras voces/random.ogg"),
+	preload("res://assets/audio/voces/otras voces/risita.ogg")
+]
 
 enum AmbientMode { NONE, BUS, STREET, HORROR, FLUORESCENT, SIREN, EKG }
 
@@ -20,6 +33,12 @@ var muted: bool = false:
 			_voice_player.volume_db = -80.0 if muted else 0.0
 		if _demon_player != null:
 			_demon_player.volume_db = -80.0 if muted else _demon_target_db
+		if _haunt_player != null:
+			_haunt_player.volume_db = -80.0 if muted else _haunt_target_db
+		if _weapon_player != null:
+			_weapon_player.volume_db = -80.0 if muted else 1.5
+		if _pump_player != null:
+			_pump_player.volume_db = -80.0 if muted else -1.5
 
 var _ambient_mode: AmbientMode = AmbientMode.NONE
 var _horror_intensity: float = 0.2
@@ -49,6 +68,15 @@ var _demon_mod_timer: float = 0.0
 var _demon_garble_timer: float = 0.0
 var _demon_garbled: bool = false
 var _demon_target_db: float = -2.0
+var _haunt_player: AudioStreamPlayer
+var _weapon_player: AudioStreamPlayer
+var _pump_player: AudioStreamPlayer
+var _haunt_active: bool = false
+var _haunt_min_gap: float = 4.2
+var _haunt_max_gap: float = 10.5
+var _haunt_timer: float = 2.0
+var _haunt_target_db: float = -4.5
+var _last_haunt_idx: int = -1
 var _ambient_phase_a: float = 0.0
 var _ambient_phase_b: float = 0.0
 var _ambient_lp_state: float = 0.0
@@ -70,10 +98,20 @@ func _ready() -> void:
 	_demon_player.name = "DemonVoicePlayer"
 	_demon_player.bus = &"DemonVoice"
 	_demon_player.finished.connect(_on_demon_voice_finished)
+	_haunt_player = AudioStreamPlayer.new()
+	_haunt_player.name = "RandomHauntVoicePlayer"
+	_haunt_player.bus = &"Voice"
+	_weapon_player = AudioStreamPlayer.new()
+	_weapon_player.name = "ShotgunBlastPlayer"
+	_pump_player = AudioStreamPlayer.new()
+	_pump_player.name = "ShotgunPumpPlayer"
 	add_child(_ambient_player)
 	add_child(_sfx_player)
 	add_child(_voice_player)
 	add_child(_demon_player)
+	add_child(_haunt_player)
+	add_child(_weapon_player)
+	add_child(_pump_player)
 	_ambient_player.play()
 	_sfx_player.play()
 
@@ -81,6 +119,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	stop_voice()
 	stop_demon_voice()
+	stop_random_haunt_voices()
 	for bus_name: StringName in [&"DemonVoice", &"Voice"]:
 		var idx: int = AudioServer.get_bus_index(bus_name)
 		if idx != -1:
@@ -107,6 +146,7 @@ func _process(delta: float) -> void:
 	_fill_ambient_buffer()
 	_fill_sfx_buffer()
 	_update_demon_voice(delta)
+	_update_haunt_voices(delta)
 
 
 func toggle_mute() -> bool:
@@ -150,6 +190,49 @@ func stop_loops() -> void:
 	_ambient_mode = AmbientMode.NONE
 	stop_voice()
 	stop_demon_voice()
+	stop_random_haunt_voices()
+
+
+func start_random_haunt_voices(min_gap: float = 4.2, max_gap: float = 10.5, base_db: float = -4.5, initial_delay: float = 2.0) -> void:
+	_haunt_active = true
+	_haunt_min_gap = maxf(0.8, min_gap)
+	_haunt_max_gap = maxf(_haunt_min_gap, max_gap)
+	_haunt_target_db = base_db
+	_haunt_timer = maxf(0.05, initial_delay)
+
+
+func stop_random_haunt_voices() -> void:
+	_haunt_active = false
+	_haunt_timer = 0.0
+	if _haunt_player != null:
+		_haunt_player.stop()
+		_haunt_player.stream = null
+
+
+func play_random_haunt_voice(specific_stream: AudioStream = null, base_db: float = -4.5) -> void:
+	if _haunt_player == null or HAUNT_VOICE_STREAMS.is_empty():
+		return
+	var stream: AudioStream = specific_stream
+	if stream == null:
+		var idx: int = _rng.randi_range(0, HAUNT_VOICE_STREAMS.size() - 1)
+		if HAUNT_VOICE_STREAMS.size() > 1 and idx == _last_haunt_idx:
+			idx = (idx + _rng.randi_range(1, HAUNT_VOICE_STREAMS.size() - 1)) % HAUNT_VOICE_STREAMS.size()
+		_last_haunt_idx = idx
+		stream = HAUNT_VOICE_STREAMS[idx]
+	_haunt_target_db = base_db + _rng.randf_range(-1.8, 1.4)
+	_haunt_player.stream = stream
+	_haunt_player.volume_db = -80.0 if muted else _haunt_target_db
+	_haunt_player.pitch_scale = _rng.randf_range(0.86, 1.14)
+	_haunt_player.play()
+
+
+func _update_haunt_voices(delta: float) -> void:
+	if not _haunt_active or _haunt_player == null or _haunt_player.playing:
+		return
+	_haunt_timer -= delta
+	if _haunt_timer <= 0.0:
+		play_random_haunt_voice(null, _haunt_target_db)
+		_haunt_timer = _rng.randf_range(_haunt_min_gap, _haunt_max_gap)
 
 
 func play_voice(stream: AudioStream, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
@@ -448,7 +531,14 @@ func play_weapon_shot(kind: String) -> void:
 			"amp": 0.42
 		})
 		return
-	var dur: float = 0.42 if kind == "shotgun" else (0.24 if kind == "rifle" else 0.26)
+	if kind == "shotgun":
+		if _weapon_player != null and SHOTGUN_BLAST_STREAM != null:
+			_weapon_player.stream = SHOTGUN_BLAST_STREAM
+			_weapon_player.volume_db = -80.0 if muted else 1.5
+			_weapon_player.pitch_scale = _rng.randf_range(0.95, 1.05)
+			_weapon_player.play()
+		return
+	var dur: float = 0.24 if kind == "rifle" else 0.26
 	var amp: float = 0.62 if kind == "shotgun" else (0.46 if kind == "rifle" else 0.48)
 	var sub_start: float = 140.0 if kind == "shotgun" else 185.0
 	var tail_cutoff: float = 0.22 if kind == "shotgun" else 0.32
@@ -464,6 +554,15 @@ func play_weapon_shot(kind: String) -> void:
 		"tail_cutoff": tail_cutoff,
 		"amp": amp
 	})
+
+
+func play_shotgun_pump() -> void:
+	if _pump_player == null or SHOTGUN_PUMP_STREAM == null:
+		return
+	_pump_player.stream = SHOTGUN_PUMP_STREAM
+	_pump_player.volume_db = -80.0 if muted else -1.5
+	_pump_player.pitch_scale = _rng.randf_range(0.96, 1.04)
+	_pump_player.play()
 
 
 func play_gore_impact(is_lethal: bool = false) -> void:

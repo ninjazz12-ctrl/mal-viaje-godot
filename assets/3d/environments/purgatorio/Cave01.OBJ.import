@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://2pp5o7hlshjr"
+path="res://.godot/imported/Cave01.OBJ-6663830f4dcc4f20ed6be89dfb9827ec.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Cave01.OBJ-6663830f4dcc4f20ed6be89dfb9827ec.mesh"]
+
+source_file="res://assets/3d/environments/purgatorio/Cave01.OBJ"
+dest_files=["res://.godot/imported/Cave01.OBJ-6663830f4dcc4f20ed6be89dfb9827ec.mesh", "res://.godot/imported/Cave01.OBJ-6663830f4dcc4f20ed6be89dfb9827ec.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

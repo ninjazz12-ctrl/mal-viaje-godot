@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cxjw84ddvycvj"
+path="res://.godot/imported/ay ay.ogg-0aa9c9bb612fa0e38f8c7d7d8b5b7e05.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/voces/otras voces/ay ay.ogg"
+dest_files=["res://.godot/imported/ay ay.ogg-0aa9c9bb612fa0e38f8c7d7d8b5b7e05.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

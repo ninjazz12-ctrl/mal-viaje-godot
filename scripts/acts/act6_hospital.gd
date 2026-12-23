@@ -61,12 +61,12 @@ func _ready() -> void:
 	if not is_inside_tree():
 		return
 
-	await get_tree().create_timer(2.6).timeout
+	await get_tree().create_timer(3.5).timeout
 	if not is_inside_tree() or _stage != HospitalStage.WAKE_UP:
 		return
 	hud.set_subtitle("Patrick", "\"¿Hospital...? No... yo vencí a Essel... ¡mi teléfono está roto en la mesa!\"")
 
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(3.0).timeout
 	if not is_inside_tree() or _stage != HospitalStage.WAKE_UP:
 		return
 	_stage = HospitalStage.PHONE_PROMPT
@@ -123,7 +123,7 @@ func _on_all_hospital_messages_read() -> void:
 	hud.set_phone_corrupted(true)
 	hud.set_subtitle("ESSEL", "\"NUNCA SALISTE DEL CUARTO. EL HOSPITAL TAMBIÉN ES PARTE DEL VIAJE.\"", true)
 
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(2.6).timeout
 	if not is_inside_tree() or _stage != HospitalStage.MADNESS:
 		return
 
@@ -150,7 +150,7 @@ func _on_all_hospital_messages_read() -> void:
 	)
 	hud.set_subtitle("Patrick", "\"Jajaja... claro... correas blancas, el monitor... ¡TODO ES CÓDIGO! ¡ES COMÚN!\"", true)
 
-	await get_tree().create_timer(3.6).timeout
+	await get_tree().create_timer(4.6).timeout
 	if not is_inside_tree():
 		return
 	_show_finale_card()
@@ -169,7 +169,7 @@ func _show_finale_card() -> void:
 	var meta: Dictionary = GameState.get_ending_meta(2)
 	finale_title.text = "FINAL: " + str(meta.get("name", "2. EL HOSPITAL (Canónico)"))
 	finale_desc.text = str(meta.get("desc", "Patrick terminó internado en el hospital, atrapado para siempre en su delirio.")) + "\n\n...Pero algo en tu cabeza hace clic: ¡puedes arrancarte las correas ahora mismo y abrirte paso a tiros hasta la casa de Aioria Mujer! ([E] o botón)"
-	finale_stats.text = "Finales desbloqueados: %d / 5" % GameState.get_unlocked_count()
+	finale_stats.text = "Finales desbloqueados: %d / 6" % GameState.get_unlocked_count()
 	finale_layer.visible = true
 	btn_doom.grab_focus()
 

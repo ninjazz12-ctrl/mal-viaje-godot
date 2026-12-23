@@ -1,0 +1,231 @@
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://scripts/acts/prologue_day1.gd" id="1_day1_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Angela/angela.glb" id="5_angela"]
+
+[sub_resource type="Environment" id="Environment_day1"]
+background_mode = 1
+background_color = Color(0.72, 0.82, 0.92, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.9, 0.8, 1)
+ambient_light_energy = 1.05
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood_floor"]
+albedo_color = Color(0.45, 0.31, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall_cream"]
+albedo_color = Color(0.84, 0.8, 0.72, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sun_window"]
+albedo_color = Color(0.92, 0.97, 1, 1)
+emission_enabled = true
+emission = Color(0.95, 0.92, 0.8, 1)
+emission_energy_multiplier = 1.15
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_table_warm"]
+albedo_color = Color(0.32, 0.22, 0.14, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sofa_warm"]
+albedo_color = Color(0.28, 0.42, 0.34, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_water"]
+albedo_color = Color(0.35, 0.82, 1, 0.9)
+emission_enabled = true
+emission = Color(0.18, 0.65, 0.95, 1)
+emission_energy_multiplier = 0.7
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_food"]
+albedo_color = Color(0.94, 0.65, 0.28, 1)
+emission_enabled = true
+emission = Color(0.65, 0.36, 0.08, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_charger"]
+albedo_color = Color(0.15, 0.95, 0.45, 1)
+emission_enabled = true
+emission = Color(0.08, 0.85, 0.36, 1)
+emission_energy_multiplier = 1.1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_door_locked"]
+albedo_color = Color(0.35, 0.22, 0.14, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
+size = Vector3(1.9, 2.0, 1.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_talk"]
+size = Vector3(2.8, 2.2, 2.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_door"]
+size = Vector3(2.2, 2.4, 1.8)
+
+[node name="PrologueDay1" type="Node3D"]
+script = ExtResource("1_day1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_day1")
+
+[node name="MorningSun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.35, 0.358, 0, 0.715, 0.699, -0.5, -0.605, 0.619, 3, 6, 4)
+light_color = Color(1, 0.95, 0.84, 1)
+light_energy = 1.15
+
+[node name="RoomLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, 0)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 1.3
+omni_range = 12.0
+
+[node name="RoomGeometry" type="Node3D" parent="."]
+
+[node name="Floor" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(10, 0.2, 10)
+material = SubResource("StandardMaterial3D_wood_floor")
+
+[node name="Ceiling" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
+use_collision = true
+size = Vector3(10, 0.2, 10)
+material = SubResource("StandardMaterial3D_wall_cream")
+
+[node name="WallNorth" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, -4.9)
+use_collision = true
+size = Vector3(10, 4.0, 0.2)
+material = SubResource("StandardMaterial3D_wall_cream")
+
+[node name="WallSouth" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 4.9)
+use_collision = true
+size = Vector3(10, 4.0, 0.2)
+material = SubResource("StandardMaterial3D_wall_cream")
+
+[node name="WallWest" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.9, 1.9, 0)
+use_collision = true
+size = Vector3(0.2, 4.0, 10)
+material = SubResource("StandardMaterial3D_wall_cream")
+
+[node name="WallEast" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 1.9, 0)
+use_collision = true
+size = Vector3(0.2, 4.0, 10)
+material = SubResource("StandardMaterial3D_wall_cream")
+
+[node name="WindowLeft" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 2.2, -4.78)
+size = Vector3(1.8, 1.5, 0.06)
+material = SubResource("StandardMaterial3D_sun_window")
+
+[node name="WindowRight" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 2.2, -4.78)
+size = Vector3(1.8, 1.5, 0.06)
+material = SubResource("StandardMaterial3D_sun_window")
+
+[node name="Sofa" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.45, -1.2)
+use_collision = true
+size = Vector3(1.5, 0.9, 3.2)
+material = SubResource("StandardMaterial3D_sofa_warm")
+
+[node name="DiningTable" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.42, -1.6)
+use_collision = true
+size = Vector3(2.2, 0.84, 1.4)
+material = SubResource("StandardMaterial3D_table_warm")
+
+[node name="SideTable" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.7, 0.4, 2.1)
+use_collision = true
+size = Vector3(1.0, 0.8, 1.2)
+material = SubResource("StandardMaterial3D_table_warm")
+
+[node name="DoorMesh" type="CSGBox3D" parent="RoomGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 4.76)
+size = Vector3(1.4, 2.4, 0.14)
+material = SubResource("StandardMaterial3D_door_locked")
+
+[node name="AngelaNpc" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+
+[node name="AngelaModel" parent="AngelaNpc" instance=ExtResource("5_angela")]
+
+[node name="Nametag3D" parent="AngelaNpc" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+display_name = "Angela"
+name_color = Color(0.55, 1, 0.65, 1)
+
+[node name="TalkArea" type="Area3D" parent="AngelaNpc"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0.7)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="AngelaNpc/TalkArea"]
+shape = SubResource("BoxShape3D_talk")
+
+[node name="WaterArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0.88, -1.6)
+
+[node name="Visual" type="CSGCylinder3D" parent="WaterArea"]
+radius = 0.08
+height = 0.24
+material = SubResource("StandardMaterial3D_water")
+
+[node name="Nametag3D" parent="WaterArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+display_name = "Vaso de agua"
+name_color = Color(0.45, 0.88, 1, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WaterArea"]
+shape = SubResource("BoxShape3D_interact")
+
+[node name="FoodArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.75, 0.88, -1.6)
+
+[node name="Visual" type="CSGCylinder3D" parent="FoodArea"]
+radius = 0.22
+height = 0.08
+material = SubResource("StandardMaterial3D_food")
+
+[node name="Nametag3D" parent="FoodArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+display_name = "Comida"
+name_color = Color(1, 0.82, 0.45, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FoodArea"]
+shape = SubResource("BoxShape3D_interact")
+
+[node name="ChargerArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 0.86, 2.1)
+
+[node name="Visual" type="CSGBox3D" parent="ChargerArea"]
+size = Vector3(0.24, 0.05, 0.14)
+material = SubResource("StandardMaterial3D_charger")
+
+[node name="Nametag3D" parent="ChargerArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+display_name = "Cargador teléfono"
+name_color = Color(0.35, 1, 0.55, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ChargerArea"]
+shape = SubResource("BoxShape3D_interact")
+
+[node name="ExitDoorArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 4.1)
+
+[node name="Nametag3D" parent="ExitDoorArea" instance=ExtResource("4_nametag")]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+display_name = "SALIR CON HERMANOS"
+name_color = Color(0.2, 1, 0.45, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ExitDoorArea"]
+shape = SubResource("BoxShape3D_door")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2.6)
+capture_mouse_on_ready = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

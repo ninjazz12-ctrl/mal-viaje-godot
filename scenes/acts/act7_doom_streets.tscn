@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
 [ext_resource type="PackedScene" path="res://assets/3d/enviro_gran_via.glb" id="5_gran_via"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/gran_via_new.glb" id="6_gran_via_new"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/camino_aioria.glb" id="7_camino_aioria"]
 
 [sub_resource type="Environment" id="Environment_doom"]
 background_mode = 1
@@ -101,6 +103,21 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -73.6)
 
 [node name="EnviroGranViaFarNorth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -147.2)
+
+[node name="EnviroGranViaNewWest0" parent="StreetGeometry" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -10)
+
+[node name="EnviroGranViaNewEast0" parent="StreetGeometry" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0, -10)
+
+[node name="EnviroGranViaNewWest1" parent="StreetGeometry" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -50)
+
+[node name="EnviroGranViaNewEast1" parent="StreetGeometry" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0, -50)
+
+[node name="EnviroCaminoAioria" parent="StreetGeometry" instance=ExtResource("7_camino_aioria")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -88)
 
 [node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -41)
@@ -494,10 +511,15 @@ layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="ReplayDoomButton" type="Button" parent="VictoryLayer/CenterBox/Margin/VBox/ButtonsRow"]
-custom_minimum_size = Vector2(200, 44)
+[node name="FinalRoomButton" type="Button" parent="VictoryLayer/CenterBox/Margin/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(210, 44)
 layout_mode = 2
-text = "Rejugar Calle DOOM"
+text = "Volver al Cuarto Vacío →"
+
+[node name="ReplayDoomButton" type="Button" parent="VictoryLayer/CenterBox/Margin/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(165, 44)
+layout_mode = 2
+text = "Rejugar DOOM"
 
 [node name="ReplayStoryButton" type="Button" parent="VictoryLayer/CenterBox/Margin/VBox/ButtonsRow"]
 custom_minimum_size = Vector2(180, 44)

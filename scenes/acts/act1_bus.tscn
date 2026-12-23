@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://assets/3d/enviro_gran_via.glb" id="4_gran_via"]
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="5_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/gran_via_new.glb" id="6_gran_via_new"]
 
 [sub_resource type="Environment" id="Environment_bus"]
 background_mode = 1
@@ -110,11 +111,29 @@ material = SubResource("StandardMaterial3D_road")
 [node name="GranViaLoop0" parent="OutsideStreets" instance=ExtResource("4_gran_via")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, 30)
 
+[node name="GranViaNew0L" parent="OutsideStreets/GranViaLoop0" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.25, 0)
+
+[node name="GranViaNew0R" parent="OutsideStreets/GranViaLoop0" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0.25, 0)
+
 [node name="GranViaLoop1" parent="OutsideStreets" instance=ExtResource("4_gran_via")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -43.6)
 
+[node name="GranViaNew1L" parent="OutsideStreets/GranViaLoop1" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.25, 0)
+
+[node name="GranViaNew1R" parent="OutsideStreets/GranViaLoop1" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0.25, 0)
+
 [node name="GranViaLoop2" parent="OutsideStreets" instance=ExtResource("4_gran_via")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, -117.2)
+
+[node name="GranViaNew2L" parent="OutsideStreets/GranViaLoop2" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.25, 0)
+
+[node name="GranViaNew2R" parent="OutsideStreets/GranViaLoop2" instance=ExtResource("6_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0.25, 0)
 
 [node name="BusGeometry" type="Node3D" parent="."]
 

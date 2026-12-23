@@ -1,0 +1,438 @@
+[gd_scene load_steps=26 format=3]
+
+[ext_resource type="Script" path="res://scripts/acts/prologue_day2.gd" id="1_day2_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Angela/angela.glb" id="5_angela"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Aioria Mujer/anime_girl.glb" id="6_aioria"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Justin/justin.glb" id="7_justin"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/parque.glb" id="8_parque"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/forest.glb" id="9_forest"]
+
+[sub_resource type="Environment" id="Environment_day2"]
+background_mode = 1
+background_color = Color(0.08, 0.09, 0.14, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.65, 0.78, 1)
+ambient_light_energy = 0.85
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.08, 0.09, 0.14, 1)
+fog_density = 0.015
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mall_floor"]
+albedo_color = Color(0.24, 0.25, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mall_wall"]
+albedo_color = Color(0.35, 0.36, 0.44, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arcade_cab"]
+albedo_color = Color(0.12, 0.1, 0.22, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arcade_scr"]
+albedo_color = Color(0.3, 1, 0.65, 1)
+emission_enabled = true
+emission = Color(0.15, 0.95, 0.55, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_laser_floor"]
+albedo_color = Color(0.05, 0.06, 0.09, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_laser_neon"]
+albedo_color = Color(0.1, 1, 0.42, 1)
+emission_enabled = true
+emission = Color(0.05, 0.95, 0.35, 1)
+emission_energy_multiplier = 1.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_laser_other"]
+albedo_color = Color(0.95, 0.28, 0.75, 1)
+emission_enabled = true
+emission = Color(0.75, 0.15, 0.55, 1)
+emission_energy_multiplier = 1.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_park_grass"]
+albedo_color = Color(0.08, 0.16, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_park_path"]
+albedo_color = Color(0.2, 0.21, 0.22, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bark"]
+albedo_color = Color(0.22, 0.15, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_canopy"]
+albedo_color = Color(0.09, 0.22, 0.12, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bench"]
+albedo_color = Color(0.32, 0.2, 0.12, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_violet_glow"]
+albedo_color = Color(0.75, 0.3, 1, 1)
+emission_enabled = true
+emission = Color(0.65, 0.15, 0.95, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mall_arcade"]
+size = Vector3(3.4, 2.4, 2.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_park_spot"]
+size = Vector3(3.0, 2.4, 3.0)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bus_stop"]
+size = Vector3(4.0, 2.6, 3.2)
+
+[node name="PrologueDay2" type="Node3D"]
+script = ExtResource("1_day2_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_day2")
+
+[node name="ZoneMall" type="Node3D" parent="."]
+
+[node name="MallLight" type="OmniLight3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+light_color = Color(0.95, 0.96, 1, 1)
+light_energy = 1.65
+omni_range = 24.0
+
+[node name="Floor" type="CSGBox3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(18, 0.2, 22)
+material = SubResource("StandardMaterial3D_mall_floor")
+
+[node name="WallNorth" type="CSGBox3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -10.8)
+use_collision = true
+size = Vector3(18, 5.4, 0.3)
+material = SubResource("StandardMaterial3D_mall_wall")
+
+[node name="WallSouth" type="CSGBox3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 10.8)
+use_collision = true
+size = Vector3(18, 5.4, 0.3)
+material = SubResource("StandardMaterial3D_mall_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 2.6, 0)
+use_collision = true
+size = Vector3(0.3, 5.4, 22)
+material = SubResource("StandardMaterial3D_mall_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.8, 2.6, 0)
+use_collision = true
+size = Vector3(0.3, 5.4, 22)
+material = SubResource("StandardMaterial3D_mall_wall")
+
+[node name="ArcadeRow" type="Node3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.8)
+
+[node name="CabL" type="CSGBox3D" parent="ZoneMall/ArcadeRow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 1.0, 0)
+use_collision = true
+size = Vector3(1.0, 2.0, 0.9)
+material = SubResource("StandardMaterial3D_arcade_cab")
+
+[node name="ScrL" type="CSGBox3D" parent="ZoneMall/ArcadeRow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 1.25, 0.46)
+size = Vector3(0.75, 0.65, 0.05)
+material = SubResource("StandardMaterial3D_arcade_scr")
+
+[node name="CabC" type="CSGBox3D" parent="ZoneMall/ArcadeRow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+use_collision = true
+size = Vector3(1.0, 2.0, 0.9)
+material = SubResource("StandardMaterial3D_arcade_cab")
+
+[node name="ScrC" type="CSGBox3D" parent="ZoneMall/ArcadeRow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0.46)
+size = Vector3(0.75, 0.65, 0.05)
+material = SubResource("StandardMaterial3D_arcade_scr")
+
+[node name="CabR" type="CSGBox3D" parent="ZoneMall/ArcadeRow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 1.0, 0)
+use_collision = true
+size = Vector3(1.0, 2.0, 0.9)
+material = SubResource("StandardMaterial3D_arcade_cab")
+
+[node name="ScrR" type="CSGBox3D" parent="ZoneMall/ArcadeRow"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 1.25, 0.46)
+size = Vector3(0.75, 0.65, 0.05)
+material = SubResource("StandardMaterial3D_arcade_scr")
+
+[node name="ArcadeArea" type="Area3D" parent="ZoneMall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -4.1)
+
+[node name="Nametag3D" parent="ZoneMall/ArcadeArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.8)
+display_name = "MÁQUINAS ARCADE"
+name_color = Color(0.25, 1, 0.55, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZoneMall/ArcadeArea"]
+shape = SubResource("BoxShape3D_mall_arcade")
+
+[node name="MallFriends" type="Node3D" parent="ZoneMall"]
+
+[node name="AngelaMall" parent="ZoneMall/MallFriends" instance=ExtResource("5_angela")]
+transform = Transform3D(0.95, 0, 0.31, 0, 1, 0, -0.31, 0, 0.95, -2.9, 0, -3.5)
+
+[node name="TagA" parent="ZoneMall/MallFriends/AngelaMall" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+display_name = "Angela"
+
+[node name="AioriaMall" type="Node3D" parent="ZoneMall/MallFriends"]
+transform = Transform3D(0.95, 0, -0.31, 0, 1, 0, 0.31, 0, 0.95, 2.9, 0, -3.5)
+
+[node name="Model" parent="ZoneMall/MallFriends/AioriaMall" instance=ExtResource("6_aioria")]
+transform = Transform3D(0.002656, 0, 0, 0, 0.002656, 0, 0, 0, 0.002656, 0.0137, -0.3172, 0.6338)
+
+[node name="TagAi" parent="ZoneMall/MallFriends/AioriaMall" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+display_name = "Aioria Mujer"
+
+[node name="JustinMall" parent="ZoneMall/MallFriends" instance=ExtResource("7_justin")]
+transform = Transform3D(0.95, 0, -0.31, 0, 1, 0, 0.31, 0, 0.95, 1.5, 0, -2.2)
+
+[node name="TagJ" parent="ZoneMall/MallFriends/JustinMall" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
+display_name = "Justin"
+
+[node name="ZoneLaserTag" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -120, 0, 0)
+
+[node name="LaserLight" type="OmniLight3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, 0)
+light_color = Color(0.25, 1, 0.55, 1)
+light_energy = 1.4
+omni_range = 28.0
+
+[node name="Floor" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(24, 0.2, 24)
+material = SubResource("StandardMaterial3D_laser_floor")
+
+[node name="WallNorth" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -11.8)
+use_collision = true
+size = Vector3(24, 5.2, 0.3)
+material = SubResource("StandardMaterial3D_laser_floor")
+
+[node name="WallSouth" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 11.8)
+use_collision = true
+size = Vector3(24, 5.2, 0.3)
+material = SubResource("StandardMaterial3D_laser_floor")
+
+[node name="WallWest" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.8, 2.5, 0)
+use_collision = true
+size = Vector3(0.3, 5.2, 24)
+material = SubResource("StandardMaterial3D_laser_floor")
+
+[node name="WallEast" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.8, 2.5, 0)
+use_collision = true
+size = Vector3(0.3, 5.2, 24)
+material = SubResource("StandardMaterial3D_laser_floor")
+
+[node name="BarrierL" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.85, 1.5)
+use_collision = true
+size = Vector3(3.2, 1.7, 0.45)
+material = SubResource("StandardMaterial3D_laser_neon")
+
+[node name="BarrierR" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.85, -1.5)
+use_collision = true
+size = Vector3(3.2, 1.7, 0.45)
+material = SubResource("StandardMaterial3D_laser_neon")
+
+[node name="BarrierC" type="CSGBox3D" parent="ZoneLaserTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -4.8)
+use_collision = true
+size = Vector3(2.8, 1.7, 0.45)
+material = SubResource("StandardMaterial3D_laser_neon")
+
+[node name="Targets" type="Node3D" parent="ZoneLaserTag"]
+
+[node name="Stranger1" type="Node3D" parent="ZoneLaserTag/Targets"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, -4.5)
+
+[node name="Body" type="CSGBox3D" parent="ZoneLaserTag/Targets/Stranger1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+size = Vector3(0.65, 1.55, 0.4)
+material = SubResource("StandardMaterial3D_laser_other")
+
+[node name="TagS1" parent="ZoneLaserTag/Targets/Stranger1" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+display_name = "Jugador 1"
+name_color = Color(1, 0.45, 0.85, 1)
+
+[node name="Stranger2" type="Node3D" parent="ZoneLaserTag/Targets"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -6.5)
+
+[node name="Body" type="CSGBox3D" parent="ZoneLaserTag/Targets/Stranger2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+size = Vector3(0.65, 1.55, 0.4)
+material = SubResource("StandardMaterial3D_laser_other")
+
+[node name="TagS2" parent="ZoneLaserTag/Targets/Stranger2" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+display_name = "Jugador 2"
+name_color = Color(1, 0.45, 0.85, 1)
+
+[node name="JustinLT" parent="ZoneLaserTag/Targets" instance=ExtResource("7_justin")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 0, -7.8)
+
+[node name="TagJL" parent="ZoneLaserTag/Targets/JustinLT" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+display_name = "Justin"
+
+[node name="AngelaLT" parent="ZoneLaserTag/Targets" instance=ExtResource("5_angela")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -2.5)
+
+[node name="TagAL" parent="ZoneLaserTag/Targets/AngelaLT" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+display_name = "Angela"
+
+[node name="ZonePark" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 0, 0)
+
+[node name="ParkLight" type="OmniLight3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0, 5.5, 1.0)
+light_color = Color(0.88, 0.9, 1, 1)
+light_energy = 1.85
+omni_range = 34.0
+
+[node name="DetourLight" type="OmniLight3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 3.2, -2.5)
+light_color = Color(0.78, 0.38, 1, 1)
+light_energy = 1.75
+omni_range = 24.0
+
+[node name="Ground" type="CSGBox3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0, -1.48, -2.0)
+visible = false
+use_collision = true
+size = Vector3(50, 0.3, 38)
+material = SubResource("StandardMaterial3D_park_grass")
+
+[node name="WalkPath" type="CSGBox3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, -1.31, -3.5)
+visible = false
+use_collision = true
+size = Vector3(28.0, 0.16, 26.0)
+material = SubResource("StandardMaterial3D_park_path")
+
+[node name="BoundsWest" type="CSGBox3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.5, 1.8, -2.0)
+visible = false
+use_collision = true
+size = Vector3(0.5, 6.0, 38)
+
+[node name="BoundsEast" type="CSGBox3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.0, 1.8, -2.0)
+visible = false
+use_collision = true
+size = Vector3(0.5, 6.0, 38)
+
+[node name="BoundsSouth" type="CSGBox3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0, 1.8, 12.5)
+visible = false
+use_collision = true
+size = Vector3(50, 6.0, 0.5)
+
+[node name="BoundsNorth" type="CSGBox3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0, 1.8, -17.5)
+visible = false
+use_collision = true
+size = Vector3(50, 6.0, 0.5)
+
+[node name="EnviroParque" parent="ZonePark" instance=ExtResource("8_parque")]
+
+[node name="EnviroForest" parent="ZonePark" instance=ExtResource("9_forest")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, -1.35, -3.5)
+
+[node name="ParkFriends" type="Node3D" parent="ZonePark"]
+
+[node name="AngelaPark" parent="ZonePark/ParkFriends" instance=ExtResource("5_angela")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.5, 0.02, -0.3)
+
+[node name="TagAP" parent="ZonePark/ParkFriends/AngelaPark" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+display_name = "Angela"
+
+[node name="AioriaPark" type="Node3D" parent="ZonePark/ParkFriends"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.0, 0.02, 2.2)
+
+[node name="Model" parent="ZonePark/ParkFriends/AioriaPark" instance=ExtResource("6_aioria")]
+transform = Transform3D(0.002656, 0, 0, 0, 0.002656, 0, 0, 0, 0.002656, 0.0137, -0.3172, 0.6338)
+
+[node name="TagAiP" parent="ZonePark/ParkFriends/AioriaPark" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+display_name = "Aioria Mujer"
+
+[node name="JustinPark" parent="ZonePark/ParkFriends" instance=ExtResource("7_justin")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -2.8, 0.02, 0.3)
+
+[node name="TagJP" parent="ZonePark/ParkFriends/JustinPark" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
+display_name = "Justin"
+
+[node name="ParkLsdArea" type="Area3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 0.9, -0.2)
+
+[node name="LsdBeacon" type="CSGSphere3D" parent="ZonePark/ParkLsdArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+radius = 0.22
+material = SubResource("StandardMaterial3D_laser_neon")
+
+[node name="Nametag3D" parent="ZonePark/ParkLsdArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+display_name = "TOMAR 1ER LSD (Parque)"
+name_color = Color(0.55, 1, 0.55, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZonePark/ParkLsdArea"]
+shape = SubResource("BoxShape3D_park_spot")
+
+[node name="BuyLsdArea" type="Area3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, -0.3, -2.5)
+monitoring = false
+
+[node name="StashOrb" type="CSGSphere3D" parent="ZonePark/BuyLsdArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+radius = 0.3
+material = SubResource("StandardMaterial3D_violet_glow")
+
+[node name="Nametag3D" parent="ZonePark/BuyLsdArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+display_name = "COMPRAR MÁS LSD (Desvío)"
+name_color = Color(0.85, 0.45, 1, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZonePark/BuyLsdArea"]
+shape = SubResource("BoxShape3D_park_spot")
+
+[node name="GranViaBusArea" type="Area3D" parent="ZonePark"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.0, -0.2, -8.5)
+monitoring = false
+
+[node name="StopPost" type="CSGBox3D" parent="ZonePark/GranViaBusArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -0.5)
+size = Vector3(1.8, 2.6, 0.25)
+material = SubResource("StandardMaterial3D_arcade_scr")
+
+[node name="Nametag3D" parent="ZonePark/GranViaBusArea" instance=ExtResource("4_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+display_name = "HACIA CASA DE AIORIA (Gran Vía)"
+name_color = Color(0.25, 1, 0.5, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ZonePark/GranViaBusArea"]
+shape = SubResource("BoxShape3D_bus_stop")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 6.8)
+capture_mouse_on_ready = true
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

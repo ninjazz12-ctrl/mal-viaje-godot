@@ -1,9 +1,15 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act2_5_containment.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Angela/angela.glb" id="5_angela_model"]
+[ext_resource type="PackedScene" path="res://assets/3d/EYES/DEMONIO/zombie_schoolgirl.glb" id="6_esselyn_demon"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Aioria Mujer/anime_girl.glb" id="7_aioria_model"]
+[ext_resource type="PackedScene" path="res://assets/3d/backrooms_demon.glb" id="8_aioria_demon"]
+[ext_resource type="PackedScene" path="res://assets/3d/charactares/Justin/justin.glb" id="9_justin_model"]
+[ext_resource type="PackedScene" path="res://assets/3d/cry_wolf.glb" id="10_police_demon"]
 
 [sub_resource type="Environment" id="Environment_containment"]
 background_mode = 1
@@ -255,95 +261,57 @@ shape = SubResource("BoxShape3D_tendedero")
 [node name="Shapeshifter1" type="Node3D" parent="ContainmentFigures"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0, -3.4)
 
-[node name="Torso" type="CSGCylinder3D" parent="ContainmentFigures/Shapeshifter1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
-radius = 0.36
-height = 1.9
-cone = true
-sides = 6
-material = SubResource("StandardMaterial3D_shadow_body")
+[node name="HumanForm" type="Node3D" parent="ContainmentFigures/Shapeshifter1"]
 
-[node name="Head" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
-size = Vector3(0.46, 0.56, 0.44)
-material = SubResource("StandardMaterial3D_shadow_body")
+[node name="AngelaModel" parent="ContainmentFigures/Shapeshifter1/HumanForm" instance=ExtResource("5_angela_model")]
 
-[node name="EyeL" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.88, 0.23)
-size = Vector3(0.11, 0.08, 0.04)
-material = SubResource("StandardMaterial3D_shadow_eye")
+[node name="DemonForm" type="Node3D" parent="ContainmentFigures/Shapeshifter1"]
+visible = false
 
-[node name="EyeR" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.88, 0.23)
-size = Vector3(0.11, 0.08, 0.04)
-material = SubResource("StandardMaterial3D_shadow_eye")
+[node name="EsselynModel" parent="ContainmentFigures/Shapeshifter1/DemonForm" instance=ExtResource("6_esselyn_demon")]
+transform = Transform3D(-0.92, 0, 0, 0, 0.92, 0, 0, 0, -0.92, 0, 0, 0)
 
 [node name="Nametag3D" parent="ContainmentFigures/Shapeshifter1" instance=ExtResource("4_nametag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
-display_name = "CAMBIAFORMA (¿Angela / Essel?)"
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.38, 0)
+display_name = "Angela"
 name_color = Color(1, 0.25, 0.32, 1)
 
 [node name="Shapeshifter2" type="Node3D" parent="ContainmentFigures"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0, 0, -3.4)
 
-[node name="Torso" type="CSGCylinder3D" parent="ContainmentFigures/Shapeshifter2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
-radius = 0.36
-height = 1.9
-cone = true
-sides = 6
-material = SubResource("StandardMaterial3D_shadow_body")
+[node name="HumanForm" type="Node3D" parent="ContainmentFigures/Shapeshifter2"]
 
-[node name="Head" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
-size = Vector3(0.46, 0.56, 0.44)
-material = SubResource("StandardMaterial3D_shadow_body")
+[node name="AioriaModel" parent="ContainmentFigures/Shapeshifter2/HumanForm" instance=ExtResource("7_aioria_model")]
+transform = Transform3D(0.002656, 0, 0, 0, 0.002656, 0, 0, 0, 0.002656, 0.0137, -0.3172, 0.6338)
 
-[node name="EyeL" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.88, 0.23)
-size = Vector3(0.11, 0.08, 0.04)
-material = SubResource("StandardMaterial3D_shadow_eye")
+[node name="DemonForm" type="Node3D" parent="ContainmentFigures/Shapeshifter2"]
+visible = false
 
-[node name="EyeR" type="CSGBox3D" parent="ContainmentFigures/Shapeshifter2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.88, 0.23)
-size = Vector3(0.11, 0.08, 0.04)
-material = SubResource("StandardMaterial3D_shadow_eye")
+[node name="DemonModel" parent="ContainmentFigures/Shapeshifter2/DemonForm" instance=ExtResource("8_aioria_demon")]
+transform = Transform3D(0.82, 0, 0, 0, 0.82, 0, 0, 0, 0.82, 0, 0, 0)
 
 [node name="Nametag3D" parent="ContainmentFigures/Shapeshifter2" instance=ExtResource("4_nametag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
-display_name = "CAMBIAFORMA"
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.02, 0)
+display_name = "Aioria"
 name_color = Color(1, 0.25, 0.32, 1)
 
 [node name="ShapeshifterPolice" type="Node3D" parent="ContainmentFigures"]
 visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.4)
 
-[node name="Torso" type="CSGCylinder3D" parent="ContainmentFigures/ShapeshifterPolice"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 0)
-radius = 0.38
-height = 1.96
-cone = true
-sides = 6
-material = SubResource("StandardMaterial3D_shadow_body")
+[node name="HumanForm" type="Node3D" parent="ContainmentFigures/ShapeshifterPolice"]
 
-[node name="Head" type="CSGBox3D" parent="ContainmentFigures/ShapeshifterPolice"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
-size = Vector3(0.48, 0.58, 0.44)
-material = SubResource("StandardMaterial3D_shadow_body")
+[node name="JustinModel" parent="ContainmentFigures/ShapeshifterPolice/HumanForm" instance=ExtResource("9_justin_model")]
 
-[node name="EyeL" type="CSGBox3D" parent="ContainmentFigures/ShapeshifterPolice"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.94, 0.23)
-size = Vector3(0.12, 0.09, 0.04)
-material = SubResource("StandardMaterial3D_shadow_eye")
+[node name="DemonForm" type="Node3D" parent="ContainmentFigures/ShapeshifterPolice"]
+visible = false
 
-[node name="EyeR" type="CSGBox3D" parent="ContainmentFigures/ShapeshifterPolice"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.94, 0.23)
-size = Vector3(0.12, 0.09, 0.04)
-material = SubResource("StandardMaterial3D_shadow_eye")
+[node name="WolfDemonModel" parent="ContainmentFigures/ShapeshifterPolice/DemonForm" instance=ExtResource("10_police_demon")]
+transform = Transform3D(1.48, 0, 0, 0, 1.48, 0, 0, 0, 1.48, 0, 0, 0)
 
 [node name="Nametag3D" parent="ContainmentFigures/ShapeshifterPolice" instance=ExtResource("4_nametag")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.42, 0)
-display_name = "POLICÍA (CAMBIAFORMA)"
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.98, 0)
+display_name = "Policía"
 name_color = Color(1, 0.3, 0.4, 1)
 
 [node name="Player" parent="." instance=ExtResource("2_player")]

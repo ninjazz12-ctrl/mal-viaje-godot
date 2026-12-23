@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="4_nametag"]
 [ext_resource type="Shader" path="res://shaders/texture_pixelate.gdshader" id="5_tex_pixel_shader"]
 [ext_resource type="PackedScene" path="res://assets/3d/enviro_backrooms.glb" id="6_env_backrooms"]
-[ext_resource type="PackedScene" path="res://assets/3d/backrooms_demon.glb" id="7_backrooms_demon"]
+[ext_resource type="PackedScene" path="res://assets/3d/FINAL CUARTO/monster_3.glb" id="7_monster3"]
 
 [sub_resource type="Environment" id="Environment_backrooms"]
 background_mode = 1
@@ -190,7 +190,8 @@ shape = SubResource("BoxShape3D_medkit")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 0, -4.0)
 visible = false
 
-[node name="DemonModel" parent="ShadowEntity" instance=ExtResource("7_backrooms_demon")]
+[node name="Monster3Model" parent="ShadowEntity" instance=ExtResource("7_monster3")]
+transform = Transform3D(1.18, 0, 0, 0, 0, -1.18, 0, 1.18, 0, 0, 0.05, 0)
 
 [node name="Nametag3D" parent="ShadowEntity" instance=ExtResource("4_nametag")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.55, 0)

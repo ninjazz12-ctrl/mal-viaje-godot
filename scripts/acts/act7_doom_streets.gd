@@ -27,19 +27,19 @@ const WEAPON_SPECS: Array[Dictionary] = [
 
 # Lista modular de encuentros: cambia o añade tus modelos 3D futuros aquí.
 const ENEMY_SPAWNS: Array[Dictionary] = [
-	{"kind": "zombie", "pos": Vector3(-2.4, 0.0, -9.0), "hp": 60.0, "speed": 3.2, "scale": 0.95, "tag": "ACECHANTE"},
-	{"kind": "zombie", "pos": Vector3(2.8, 0.0, -14.5), "hp": 60.0, "speed": 3.4, "scale": 0.95, "tag": "CORRUPTA"},
-	{"kind": "wolf", "pos": Vector3(-1.2, 0.0, -23.0), "hp": 95.0, "speed": 4.2, "scale": 1.0, "tag": "BESTIA"},
-	{"kind": "demon", "pos": Vector3(2.2, 0.0, -32.0), "hp": 115.0, "speed": 3.5, "scale": 1.0, "tag": "SOMBRA"},
-	{"kind": "zombie", "pos": Vector3(-3.6, 0.0, -37.0), "hp": 70.0, "speed": 3.6, "scale": 1.0, "tag": "ESPECTRO"},
-	{"kind": "wolf", "pos": Vector3(3.1, 0.0, -47.0), "hp": 100.0, "speed": 4.4, "scale": 1.05, "tag": "CLAMOR"},
-	{"kind": "demon", "pos": Vector3(-1.8, 0.0, -54.0), "hp": 130.0, "speed": 3.7, "scale": 1.08, "tag": "CENTINELA"},
-	{"kind": "spider", "pos": Vector3(0.4, 0.0, -61.5), "hp": 160.0, "speed": 2.9, "scale": 1.15, "tag": "GUARDIÁN"}
+	{"kind": "zombie", "pos": Vector3(-2.4, 0.0, -9.0), "hp": 60.0, "speed": 2.4, "scale": 0.95, "tag": "ACECHANTE"},
+	{"kind": "zombie", "pos": Vector3(2.8, 0.0, -14.5), "hp": 60.0, "speed": 2.5, "scale": 0.95, "tag": "CORRUPTA"},
+	{"kind": "wolf", "pos": Vector3(-1.2, 0.0, -23.0), "hp": 95.0, "speed": 3.1, "scale": 1.0, "tag": "BESTIA"},
+	{"kind": "demon", "pos": Vector3(2.2, 0.0, -32.0), "hp": 115.0, "speed": 2.6, "scale": 1.0, "tag": "SOMBRA"},
+	{"kind": "zombie", "pos": Vector3(-3.6, 0.0, -37.0), "hp": 70.0, "speed": 2.7, "scale": 1.0, "tag": "ESPECTRO"},
+	{"kind": "wolf", "pos": Vector3(3.1, 0.0, -47.0), "hp": 100.0, "speed": 3.2, "scale": 1.05, "tag": "CLAMOR"},
+	{"kind": "demon", "pos": Vector3(-1.8, 0.0, -54.0), "hp": 130.0, "speed": 2.7, "scale": 1.08, "tag": "CENTINELA"},
+	{"kind": "spider", "pos": Vector3(0.4, 0.0, -61.5), "hp": 160.0, "speed": 2.2, "scale": 1.15, "tag": "GUARDIÁN"}
 ]
 
-const MAX_HP: int = 100
-const INITIAL_AMMO: int = 24
-const FIRE_COOLDOWN: float = 0.40
+const MAX_HP: int = 60
+const INITIAL_AMMO: int = 18
+const FIRE_COOLDOWN: float = 0.48
 const SHOT_RANGE: float = 38.0
 const SHOT_CONE_COS: float = 0.985 # ~10 grados de dispersión tipo escopeta DOOM
 const DEMON_AGGRO_DIST: float = 28.0
@@ -60,6 +60,7 @@ const DEMON_MELEE_DIST: float = 1.45
 @onready var goal_label: Label = $DoomHUD/DoomBar/Row/GoalLabel
 @onready var victory_layer: CanvasLayer = $VictoryLayer
 @onready var victory_stats: Label = $VictoryLayer/CenterBox/Margin/VBox/StatsLabel
+@onready var btn_final_room: Button = $VictoryLayer/CenterBox/Margin/VBox/ButtonsRow/FinalRoomButton
 @onready var btn_replay_doom: Button = $VictoryLayer/CenterBox/Margin/VBox/ButtonsRow/ReplayDoomButton
 @onready var btn_replay_story: Button = $VictoryLayer/CenterBox/Margin/VBox/ButtonsRow/ReplayStoryButton
 @onready var btn_menu: Button = $VictoryLayer/CenterBox/Margin/VBox/ButtonsRow/MenuButton
@@ -98,7 +99,7 @@ func _ready() -> void:
 	player.set_static_mode(false)
 	player.jump_enabled = false
 	player.head_bob_enabled = true
-	player.move_speed = 8.2
+	player.move_speed = 5.4
 	player.set_mouse_captured(true)
 	player.stepped.connect(_on_player_stepped)
 
@@ -113,6 +114,7 @@ func _ready() -> void:
 	belongings_area.body_exited.connect(_on_belongings_exited)
 	_connect_street_pickups()
 
+	btn_final_room.pressed.connect(func() -> void: GameState.go_to_scene(GameState.ACT8_FINAL_ROOM_SCENE, 8))
 	btn_replay_doom.pressed.connect(func() -> void: GameState.go_to_scene(GameState.ACT7_DOOM_SCENE, 7))
 	btn_replay_story.pressed.connect(func() -> void: GameState.start_new_story(false))
 	btn_menu.pressed.connect(_return_to_menu)
@@ -131,6 +133,7 @@ func _ready() -> void:
 	if sm != null:
 		sm.stop_loops()
 		sm.start_horror_drone(0.45)
+		sm.start_random_haunt_voices(5.0, 11.5, -5.0, 2.5)
 
 	hud.set_objective(
 		"ACTO 7 (DOOM): ¡Dispara a los demonios y llega a la Casa de Aioria Mujer!",
@@ -174,6 +177,10 @@ func _switch_weapon(new_idx: int) -> void:
 	for i: int in _weapon_models_3d.size():
 		_weapon_models_3d[i].visible = (i == _weapon_idx)
 	_recoil_kick = 0.35
+	if str(WEAPON_SPECS[_weapon_idx]["sound"]) == "shotgun":
+		var sm: Node = get_node_or_null("/root/SoundManager")
+		if sm != null:
+			sm.play_shotgun_pump()
 	_refresh_doom_hud()
 
 
@@ -200,8 +207,8 @@ func _pickup_supply(body: Node3D, area: Area3D, is_ammo: bool) -> void:
 		if sm != null:
 			sm.play_beep(660.0, 990.0)
 	else:
-		_hp = mini(MAX_HP, _hp + 35)
-		hud.spawn_glitch_text("+35 SALUD", Color("#40ff7a"))
+		_hp = mini(MAX_HP, _hp + 15)
+		hud.spawn_glitch_text("+15 SALUD", Color("#40ff7a"))
 		if sm != null:
 			sm.play_heal()
 	_refresh_doom_hud()
@@ -361,8 +368,8 @@ func _update_demons(delta: float) -> void:
 		d["attack_cd"] = acd
 		if dist <= DEMON_MELEE_DIST:
 			if acd <= 0.0:
-				d["attack_cd"] = 1.15
-				_damage_player(14)
+				d["attack_cd"] = 1.05
+				_damage_player(18)
 			continue
 
 		if p_pos.z < -67.5 and d_pos.z >= -67.0:
@@ -448,6 +455,8 @@ func _fire_weapon() -> void:
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.play_weapon_shot(sound_kind)
+		if str(spec["id"]) == "shotgun_pump":
+			_play_delayed_pump()
 
 	# Sacudida cruda y asimétrica de cámara al disparar.
 	player.camera.rotation.x = clampf(player.camera.rotation.x + float(spec["cam_kick"]), deg_to_rad(-80.0), deg_to_rad(80.0))
@@ -644,7 +653,16 @@ func _collect_belongings() -> void:
 	hud.set_subtitle("Patrick", "\"¡Mis llaves, mi teléfono y mis cosas! Salí vivo del infierno de Essel.\"")
 	victory_stats.text = "Demonios eliminados: %d / %d  |  Salud restante: %d%%" % [_kills, _demons.size(), _hp]
 	victory_layer.visible = true
-	btn_replay_doom.grab_focus()
+	btn_final_room.grab_focus()
+
+
+func _play_delayed_pump() -> void:
+	await get_tree().create_timer(0.28).timeout
+	if not is_inside_tree():
+		return
+	var sm: Node = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_shotgun_pump()
 
 
 func _refresh_doom_hud() -> void:

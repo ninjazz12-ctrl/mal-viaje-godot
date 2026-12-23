@@ -3,7 +3,7 @@ extends Node3D
 
 const EYEBALL_SCENE: PackedScene = preload("res://assets/3d/EYES/eyeball.glb")
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
-const WOLF_CHASE_SPEED: float = 4.65
+const WOLF_CHASE_SPEED: float = 3.35
 const WOLF_HIT_DISTANCE: float = 1.45
 const MAX_MULTIPLIED_EYES: int = 72
 
@@ -87,7 +87,7 @@ func _ready() -> void:
 
 	player.set_static_mode(false)
 	player.head_bob_enabled = true
-	player.move_speed = 6.2
+	player.move_speed = 4.4
 	player.set_mouse_captured(true)
 	player.stepped.connect(_on_player_stepped)
 
@@ -110,9 +110,16 @@ func _ready() -> void:
 	_apply_zone_atmosphere("nexus")
 	_sync_north_seals()
 
+	var sm_ready: Node = get_node_or_null("/root/SoundManager")
+	if sm_ready != null:
+		sm_ready.stop_loops()
+		sm_ready.start_horror_drone(0.28)
+		sm_ready.start_random_haunt_voices(4.5, 10.5, -5.0, 2.2)
+
 	hud.set_boss_hud(false)
+	hud.auto_glitch_text_enabled = false
+	hud.clear_subtitle()
 	hud.set_hands_mode("walk")
-	hud.set_subtitle("Patrick", "\"¿Dónde caí...? Puros ojos... y tres puertas en la oscuridad.\"")
 	await hud.fade_from_black(0.75)
 
 
@@ -138,8 +145,6 @@ func _process(delta: float) -> void:
 			var dist_center: float = Vector2(player.global_position.x, player.global_position.z + 1.5).length()
 			if dist_center < 6.0:
 				_triggered_center_whisper = true
-				hud.spawn_glitch_text("TE MIRAN", Color("#00ff47"))
-				hud.set_subtitle("ESSEL", "\"2, 2, 2... TODOS SON TESTIGOS.\"", true)
 				var sm: Node = get_node_or_null("/root/SoundManager")
 				if sm != null:
 					sm.play_demon_burst(DEMON_VOICE_STREAM, -6.0)
@@ -162,7 +167,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if not _transitioning:
-		var speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 6.2, 0.0, 1.0)
+		var speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 4.4, 0.0, 1.0)
 		var tremor: float = 0.06 + (GameState.body.get_arm_tremor() * 0.45 if GameState.body != null else 0.0)
 		hud.set_hands_motion(speed_norm, 0.0, tremor)
 
@@ -250,22 +255,15 @@ func _on_trigger_zone(body: Node3D, tag: String, entered: bool) -> void:
 		match tag:
 			"north":
 				var seals: int = int(_got_green_seal) + int(_got_violet_seal)
-				if seals >= 2:
-					hud.show_action_prompt("[E] ABRIR LA PUERTA CARMESÍ →", true)
-				else:
-					hud.show_action_prompt("[E] PUERTA SELLADA (%d/2)" % seals)
-			"west":
-				hud.show_action_prompt("[E] CRUZAR PUERTA VERDE")
-			"east":
-				hud.show_action_prompt("[E] CRUZAR PUERTA VIOLETA")
-			"pier_back", "tv_back":
-				hud.show_action_prompt("[E] VOLVER AL CUARTO DE OJOS")
+				hud.show_action_prompt("[E]", seals >= 2)
+			"west", "east", "pier_back", "tv_back":
+				hud.show_action_prompt("[E]")
 			"green_relic":
 				if not _got_green_seal:
-					hud.show_action_prompt("[E] TOCAR SELLO VERDE", true)
+					hud.show_action_prompt("[E]", true)
 			"violet_relic":
 				if not _got_violet_seal:
-					hud.show_action_prompt("[E] TOCAR TELEVISOR CENTRAL", true)
+					hud.show_action_prompt("[E]", true)
 	elif _near_tag == tag:
 		_near_tag = ""
 		hud.hide_action_prompt()
@@ -282,7 +280,6 @@ func _on_contextual_action() -> void:
 				var sm: Node = get_node_or_null("/root/SoundManager")
 				if sm != null:
 					sm.play_beep(220.0, 170.0)
-				hud.set_subtitle("Patrick", "\"Está sellada... faltan los sellos de la puerta verde y la violeta.\"")
 		"west":
 			_switch_zone("west", Vector3(-120.0, 0.1, 0.4), 0.0)
 		"east":
@@ -326,8 +323,6 @@ func _collect_zone_relic(zone_tag: String) -> void:
 		hud.hide_action_prompt()
 		if GameState.body != null:
 			GameState.body.add_supplies(1, 0, 0)
-		hud.spawn_glitch_text("SELLO VERDE", Color("#00ff47"))
-		hud.set_subtitle("Patrick", "\"La figura en el muelle no tenía rostro... algo se abrió en el otro cuarto.\"")
 		var sm: Node = get_node_or_null("/root/SoundManager")
 		if sm != null:
 			sm.play_heal()
@@ -343,15 +338,14 @@ func _collect_zone_relic(zone_tag: String) -> void:
 		if GameState.body != null:
 			GameState.body.add_supplies(0, 0, 1)
 		GameState.trip_intensity = 0.48
-		hud.spawn_glitch_text("NO CORRAS", Color("#ff2a40"))
-		hud.spawn_glitch_text("2, 2, 2 — 3, 3, 3", Color("#c084fc"))
-		hud.set_subtitle("ESSEL?", "\"¡ES MÍO! ¡CORRE ENTRE TODOS MIS OJOS!\"", true)
 		_play_wolf_anim("walk", true)
 		_spawn_hall_eye_wave(4)
 		var sm: Node = get_node_or_null("/root/SoundManager")
 		if sm != null:
 			sm.play_demon_burst(DEMON_VOICE_STREAM, -2.5)
 			sm.start_demon_voice_loop(DEMON_VOICE_STREAM, -2.0)
+			sm.play_random_haunt_voice(sm.BARK_VOICE_STREAM, -1.5)
+			sm.start_random_haunt_voices(2.8, 6.2, -3.5, 2.4)
 		_sync_north_seals()
 
 
@@ -360,6 +354,7 @@ func _apply_zone_atmosphere(zone_id: String) -> void:
 	if world_env.environment == null:
 		return
 	var env: Environment = world_env.environment
+	hud.clear_subtitle()
 	if zone_id == "west":
 		env.background_color = Color(0.008, 0.025, 0.016, 1.0)
 		env.fog_light_color = Color(0.012, 0.04, 0.024, 1.0)
@@ -367,7 +362,6 @@ func _apply_zone_atmosphere(zone_id: String) -> void:
 		GameState.trip_intensity = 0.14
 		if sm != null:
 			sm.start_street_ambient()
-		hud.set_subtitle("Patrick", "\"Lluvia negra... un muelle interminable sobre el mar oscuro.\"")
 	elif zone_id == "east":
 		env.background_color = Color(0.035, 0.012, 0.05, 1.0)
 		env.fog_light_color = Color(0.045, 0.015, 0.065, 1.0)
@@ -375,7 +369,6 @@ func _apply_zone_atmosphere(zone_id: String) -> void:
 		GameState.trip_intensity = 0.24
 		if sm != null:
 			sm.start_horror_drone(0.32)
-		hud.set_subtitle("Patrick", "\"Televisores viejos... todos zumban al mismo ritmo.\"")
 	else:
 		env.background_color = Color(0.02, 0.015, 0.03, 1.0)
 		env.fog_light_color = Color(0.03, 0.02, 0.04, 1.0)
@@ -383,9 +376,6 @@ func _apply_zone_atmosphere(zone_id: String) -> void:
 		GameState.trip_intensity = 0.42 if _eyes_chasing else 0.16
 		if sm != null:
 			sm.start_horror_drone(0.45 if _eyes_chasing else 0.18)
-		if _eyes_chasing:
-			hud.spawn_glitch_text("LOS OJOS TE PERSIGUEN", Color("#c084fc"))
-			hud.set_subtitle("Patrick", "\"¡Los ojos me están persiguiendo y se multiplican! ¡No me alcanzan pero no paran!\"", true)
 
 
 func _sync_north_seals() -> void:
@@ -479,7 +469,7 @@ func _update_eye_multiplication(delta: float) -> void:
 	_eye_multiply_timer -= delta
 	if _eye_multiply_timer > 0.0:
 		return
-	_eye_multiply_timer = 1.05 if _current_zone == "nexus" else 1.5
+	_eye_multiply_timer = 1.65 if _current_zone == "nexus" else 2.2
 	if _current_zone == "nexus":
 		for _n: int in 2:
 			if _eyes.size() >= MAX_MULTIPLIED_EYES:

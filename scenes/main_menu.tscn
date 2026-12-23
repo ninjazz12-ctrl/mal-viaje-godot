@@ -255,6 +255,6 @@ text = "MAL PRESENTIMIENTO: ESSEL  //  HISTORIA COMPLETA (ACTOS 1-7)"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.72, 0.67, 0.9)
 theme_override_font_sizes/font_size = 13
-text = "Finales desbloqueados: 0/4"
+text = "Finales desbloqueados: 0/6"
 
 [node name="OptionsMenu" parent="." instance=ExtResource("2_options_menu")]

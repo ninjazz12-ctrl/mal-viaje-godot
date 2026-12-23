@@ -3,6 +3,8 @@ extends CanvasLayer
 
 const SCENE_TITLES: Dictionary = {
 	"res://scenes/main_menu.tscn": "MENÚ PRINCIPAL",
+	"res://scenes/acts/prologue_day1.tscn": "ACTO 1 — DÍA 1: CASA DE ANGELA",
+	"res://scenes/acts/prologue_day2.tscn": "ACTO 1 — DÍA 2: MALL, LASER TAG Y PARQUE",
 	"res://scenes/acts/act1_bus.tscn": "ACTO 1 — BUS NOCTURNO",
 	"res://scenes/acts/act1_streets.tscn": "ACTO 1 — CALLES NOCTURNAS",
 	"res://scenes/acts/act2_house.tscn": "ACTO 2 — CASA DE AIORIA MUJER",
@@ -11,7 +13,8 @@ const SCENE_TITLES: Dictionary = {
 	"res://scenes/acts/act4_eyes_room.tscn": "ZONA 1 — CUARTO DE OJOS",
 	"res://scenes/acts/act5_boss.tscn": "ACTO 5 — JEFE FINAL: ESSEL",
 	"res://scenes/acts/act6_hospital.tscn": "ACTO 6 — EL HOSPITAL",
-	"res://scenes/acts/act7_doom_streets.tscn": "ACTO 7 — ESCAPE DOOM"
+	"res://scenes/acts/act7_doom_streets.tscn": "ACTO 7 — ESCAPE DOOM",
+	"res://scenes/acts/act8_final_room.tscn": "ACTO FINAL — EL CUARTO VACÍO"
 }
 
 const LOADING_TIPS: PackedStringArray = [

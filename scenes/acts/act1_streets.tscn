@@ -6,6 +6,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/Pizza Caida/pizza_caidapng.png" id="4_fallen_pizza_tex"]
 [ext_resource type="PackedScene" path="res://assets/3d/enviro_gran_via.glb" id="5_gran_via"]
 [ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="6_nametag"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/gran_via_new.glb" id="7_gran_via_new"]
+[ext_resource type="PackedScene" path="res://assets/3d/environments/camino_aioria.glb" id="8_camino_aioria"]
 
 [sub_resource type="Environment" id="Environment_streets"]
 background_mode = 1
@@ -118,7 +120,16 @@ emission = Color(0.1, 1, 0.45, 1)
 emission_energy_multiplier = 1.6
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bus_return"]
-size = Vector3(2.8, 2.4, 3.2)
+size = Vector3(2.2, 2.4, 3.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_home_safe"]
+albedo_color = Color(0.28, 1, 0.85, 1)
+emission_enabled = true
+emission = Color(0.15, 0.85, 0.72, 1)
+emission_energy_multiplier = 1.45
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_home_safe"]
+size = Vector3(3.4, 2.8, 3.8)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_good_panel"]
 bg_color = Color(0.015, 0.025, 0.018, 0.96)
@@ -171,6 +182,21 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -73.6)
 
 [node name="EnviroGranViaFarNorth" parent="StreetGeometry" instance=ExtResource("5_gran_via")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -147.2)
+
+[node name="EnviroGranViaNewWest0" parent="StreetGeometry" instance=ExtResource("7_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, 0)
+
+[node name="EnviroGranViaNewEast0" parent="StreetGeometry" instance=ExtResource("7_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0, 0)
+
+[node name="EnviroGranViaNewWest1" parent="StreetGeometry" instance=ExtResource("7_gran_via_new")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -40)
+
+[node name="EnviroGranViaNewEast1" parent="StreetGeometry" instance=ExtResource("7_gran_via_new")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0, -40)
+
+[node name="EnviroCaminoAioria" parent="StreetGeometry" instance=ExtResource("8_camino_aioria")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -86)
 
 [node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -22)
@@ -318,7 +344,7 @@ light_energy = 1.6
 omni_range = 10.0
 
 [node name="BusReturnArea" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 1.2, 2.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 1.2, 2.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="BusReturnArea"]
 shape = SubResource("BoxShape3D_bus_return")
@@ -490,6 +516,22 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -63)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ExitArea"]
 shape = SubResource("BoxShape3D_exit")
+
+[node name="HomeSafeArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 1.3, -55)
+
+[node name="HomeDoorGlow" type="CSGBox3D" parent="HomeSafeArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0.1, 0)
+size = Vector3(0.24, 2.6, 2.0)
+material = SubResource("StandardMaterial3D_home_safe")
+
+[node name="Nametag3D" parent="HomeSafeArea" instance=ExtResource("6_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+display_name = "IR A CASA (Con Pizza y Gatorade)"
+name_color = Color(0.3, 1, 0.85, 1)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HomeSafeArea"]
+shape = SubResource("BoxShape3D_home_safe")
 
 [node name="FallenPizza" type="Sprite3D" parent="."]
 visible = false

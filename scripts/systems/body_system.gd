@@ -12,12 +12,12 @@ enum Limb { HEAD, TORSO, LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG }
 enum TargetZone { HEAD, TORSO, ARMS, LEGS }
 
 const LIMB_META: Dictionary = {
-	Limb.HEAD: {"name": "Cabeza", "short": "CAB", "max_hp": 65.0},
-	Limb.TORSO: {"name": "Torso", "short": "TOR", "max_hp": 100.0},
-	Limb.LEFT_ARM: {"name": "Brazo Izq.", "short": "BI", "max_hp": 70.0},
-	Limb.RIGHT_ARM: {"name": "Brazo Der.", "short": "BD", "max_hp": 70.0},
-	Limb.LEFT_LEG: {"name": "Pierna Izq.", "short": "PI", "max_hp": 75.0},
-	Limb.RIGHT_LEG: {"name": "Pierna Der.", "short": "PD", "max_hp": 75.0}
+	Limb.HEAD: {"name": "Cabeza", "short": "CAB", "max_hp": 45.0},
+	Limb.TORSO: {"name": "Torso", "short": "TOR", "max_hp": 65.0},
+	Limb.LEFT_ARM: {"name": "Brazo Izq.", "short": "BI", "max_hp": 45.0},
+	Limb.RIGHT_ARM: {"name": "Brazo Der.", "short": "BD", "max_hp": 45.0},
+	Limb.LEFT_LEG: {"name": "Pierna Izq.", "short": "PI", "max_hp": 50.0},
+	Limb.RIGHT_LEG: {"name": "Pierna Der.", "short": "PD", "max_hp": 50.0}
 }
 
 const TARGET_ZONE_NAMES: Dictionary = {
@@ -33,9 +33,9 @@ var pain: float = 0.0
 var stamina: float = 100.0
 var target_zone: int = TargetZone.TORSO
 
-var bandages: int = 2
-var splints: int = 1
-var painkillers: int = 1
+var bandages: int = 1
+var splints: int = 0
+var painkillers: int = 0
 
 var limbs: Dictionary = {}
 var _is_collapsed: bool = false
@@ -91,9 +91,9 @@ func reset_body() -> void:
 	pain = 0.0
 	stamina = 100.0
 	target_zone = TargetZone.TORSO
-	bandages = 2
-	splints = 1
-	painkillers = 1
+	bandages = 1
+	splints = 0
+	painkillers = 0
 	limbs.clear()
 	for limb_id: int in LIMB_META:
 		var meta: Dictionary = LIMB_META[limb_id]
@@ -115,12 +115,12 @@ func recover_for_retry() -> void:
 	blood = maxf(blood, 75.0)
 	pain = minf(pain, 20.0)
 	stamina = 100.0
-	bandages = maxi(bandages, 2)
-	splints = maxi(splints, 1)
-	painkillers = maxi(painkillers, 1)
+	bandages = maxi(bandages, 1)
+	splints = maxi(splints, 0)
+	painkillers = maxi(painkillers, 0)
 	for limb_id: int in limbs:
 		var d: Dictionary = limbs[limb_id]
-		d["hp"] = maxf(float(d["hp"]), float(d["max_hp"]) * 0.65)
+		d["hp"] = maxf(float(d["hp"]), float(d["max_hp"]) * 0.55)
 		d["bleed"] = 0.0
 		if limb_id == Limb.HEAD or limb_id == Limb.TORSO:
 			d["fractured"] = false
@@ -240,9 +240,9 @@ func use_bandage() -> Dictionary:
 		return none
 	bandages -= 1
 	var d: Dictionary = limbs[target_limb]
-	d["bleed"] = maxf(0.0, float(d["bleed"]) - 4.0)
-	d["hp"] = minf(float(d["max_hp"]), float(d["hp"]) + 18.0)
-	blood = minf(100.0, blood + 6.0)
+	d["bleed"] = maxf(0.0, float(d["bleed"]) - 3.0)
+	d["hp"] = minf(float(d["max_hp"]), float(d["hp"]) + 11.0)
+	blood = minf(100.0, blood + 4.0)
 	_play_heal_sfx()
 	vitals_changed.emit()
 	var msg: String = "Vendado: %s" % str(LIMB_META[target_limb]["name"])
@@ -269,8 +269,8 @@ func use_splint() -> Dictionary:
 	splints -= 1
 	var d_sel: Dictionary = limbs[chosen]
 	d_sel["splinted"] = true
-	d_sel["hp"] = minf(float(d_sel["max_hp"]), float(d_sel["hp"]) + 10.0)
-	pain = maxf(0.0, pain - 12.0)
+	d_sel["hp"] = minf(float(d_sel["max_hp"]), float(d_sel["hp"]) + 6.0)
+	pain = maxf(0.0, pain - 8.0)
 	_play_heal_sfx()
 	vitals_changed.emit()
 	var msg: String = "Entablillado: %s" % str(LIMB_META[chosen]["name"])
@@ -284,8 +284,8 @@ func use_painkiller() -> Dictionary:
 		item_applied.emit("painkiller", str(fail["msg"]))
 		return fail
 	painkillers -= 1
-	pain = maxf(0.0, pain - 48.0)
-	stamina = minf(100.0, stamina + 16.0)
+	pain = maxf(0.0, pain - 32.0)
+	stamina = minf(100.0, stamina + 10.0)
 	_play_heal_sfx()
 	vitals_changed.emit()
 	var msg: String = "Calmante: -dolor"
@@ -299,9 +299,9 @@ func use_gatorade(gs: Node) -> Dictionary:
 		item_applied.emit("gatorade", str(fail["msg"]))
 		return fail
 	gs.has_gatorade = false
-	stamina = minf(100.0, stamina + 58.0)
-	blood = minf(100.0, blood + 18.0)
-	pain = maxf(0.0, pain - 24.0)
+	stamina = minf(100.0, stamina + 34.0)
+	blood = minf(100.0, blood + 10.0)
+	pain = maxf(0.0, pain - 14.0)
 	_play_heal_sfx()
 	vitals_changed.emit()
 	var msg: String = "Gatorade: +estamina +sangre"

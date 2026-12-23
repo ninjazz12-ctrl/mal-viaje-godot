@@ -6,7 +6,7 @@ enum BackroomsStage { EXPLORING, FINAL_CHASE, REACHED_EXIT, CAUGHT }
 const FLASHBACK_DIR: String = "res://assets/flashbacks"
 const FLASHBACK_PREFETCH_AHEAD: int = 5
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
-const STALKER_CHASE_SPEED: float = 4.25
+const STALKER_CHASE_SPEED: float = 3.25
 const STALKER_CATCH_DIST: float = 1.25
 
 @onready var player: CharacterBody3D = $Player
@@ -60,9 +60,10 @@ func _ready() -> void:
 
 	player.set_static_mode(false)
 	player.head_bob_enabled = true
-	player.move_speed = 6.8
+	player.move_speed = 4.6
 	player.set_mouse_captured(true)
 	player.stepped.connect(_on_player_stepped)
+	_strip_inner_bounds()
 	exit_area.body_entered.connect(_on_exit_entered)
 	medkit_pickup.body_entered.connect(_on_medkit_entered)
 	medkit_pickup.body_exited.connect(_on_medkit_exited)
@@ -77,14 +78,14 @@ func _ready() -> void:
 	if sm != null:
 		sm.stop_loops()
 		sm.start_backrooms_buzz(0.35)
+		sm.start_random_haunt_voices(4.0, 9.5, -4.5, 2.2)
 
 	shadow_entity.visible = false
-	_start_looping_animation(shadow_entity)
 	flashback_layer.visible = false
 	hud.auto_glitch_text_enabled = false
 	hud.clear_subtitle()
 	hud.set_hands_mode("walk")
-	await hud.fade_from_black(0.6)
+	await hud.fade_from_black(0.75)
 	if is_inside_tree() and _stage == BackroomsStage.EXPLORING:
 		_queue_flashback_burst(3, 0.48, 0.78, 0.7)
 
@@ -133,7 +134,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if _stage == BackroomsStage.EXPLORING or _stage == BackroomsStage.FINAL_CHASE:
-		var speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 6.8, 0.0, 1.0)
+		var speed_norm: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 4.6, 0.0, 1.0)
 		var tremble: float = 0.25 if _stage == BackroomsStage.FINAL_CHASE else 0.08
 		hud.set_hands_motion(speed_norm, 0.0, tremble)
 
@@ -187,7 +188,7 @@ func _trigger_hall_sighting() -> void:
 	if sm != null:
 		sm.play_demon_burst(DEMON_VOICE_STREAM, -5.0)
 
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(2.2).timeout
 	if not is_inside_tree() or _stage != BackroomsStage.EXPLORING:
 		return
 	shadow_entity.visible = false
@@ -200,8 +201,7 @@ func _start_final_chase() -> void:
 	GameState.trip_intensity = 0.36
 	shadow_entity.global_position = Vector3(-12.0, 0.0, -19.0)
 	shadow_entity.visible = true
-	_start_looping_animation(shadow_entity)
-	_flashback_cooldown = 1.8
+	_flashback_cooldown = 2.4
 	_queue_flashback_burst(3, 0.3, 0.5, 0.8)
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
@@ -226,6 +226,7 @@ func _on_exit_entered(body: Node3D) -> void:
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.stop_demon_voice()
+		sm.stop_random_haunt_voices()
 		sm.play_glass_shatter()
 
 	await hud.fade_to_black(0.45)
@@ -271,16 +272,16 @@ func _trigger_caught() -> void:
 	hud.show_action_prompt("[E] REINTENTAR BACKROOMS", true)
 
 
-func _start_looping_animation(root: Node) -> void:
-	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if ap == null:
-		return
-	var anims := ap.get_animation_list()
-	if anims.size() > 0:
-		var anim := ap.get_animation(anims[0])
-		if anim != null:
-			anim.loop_mode = Animation.LOOP_LINEAR
-		ap.play(anims[0])
+func _strip_inner_bounds() -> void:
+	# Elimina los colliders invisibles perimetrales del GLB que bloqueaban pasillos abiertos hacia la izquierda.
+	for env_tile: Node in backrooms_shell.get_children():
+		for bound_name: String in ["BoundEast", "BoundNorth", "BoundSouth", "BoundWest"]:
+			var bound_body := env_tile.get_node_or_null(bound_name)
+			if bound_body != null:
+				if bound_body is CollisionObject3D:
+					(bound_body as CollisionObject3D).collision_layer = 0
+					(bound_body as CollisionObject3D).collision_mask = 0
+				bound_body.queue_free()
 
 
 func _retry_backrooms() -> void:
@@ -295,7 +296,7 @@ func _collect_medkit() -> void:
 	medkit_pickup.set_deferred("monitoring", false)
 	hud.hide_action_prompt()
 	if GameState.body != null:
-		GameState.body.add_supplies(1, 1, 1)
+		GameState.body.add_supplies(1, 0, 0)
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.play_heal()

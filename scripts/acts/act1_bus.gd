@@ -1,13 +1,13 @@
 extends Node3D
 ## Acto 1 (Parte 1): Bus nocturno. Suena el timbre del móvil, [E] para sacarlo, leer 3 mensajes y bajar a la calle.
 
-const LAMP_SPEED: float = 20.0
+const LAMP_SPEED: float = 12.5
 const LAMP_WRAP_Z: float = 10.0
 const LAMP_LOOP_SPAN: float = 84.0
 const OUTSIDE_WRAP_Z: float = 82.0
 const OUTSIDE_LOOP_SPAN: float = 220.8
-const RING_INTERVAL: float = 2.6
-const WALK_SPEED: float = 4.6
+const RING_INTERVAL: float = 3.1
+const WALK_SPEED: float = 3.5
 
 enum BusPhase { RINGING, READING, READY_TO_EXIT, TRANSITIONING }
 
@@ -22,7 +22,7 @@ const BUS_MESSAGES: Array[Dictionary] = [
 	},
 	{
 		"sender": "Angela",
-		"text": "Vamos a casa de Aioria Mujer luego, avisa cuando bajes."
+		"text": "Recoge el Gatorade y las pizzas de camino, te espero en mi casa."
 	}
 ]
 
@@ -63,10 +63,10 @@ func _ready() -> void:
 		"ACTO 1 (Bus): Alguien te escribe... saca tu teléfono.",
 		"Ratón: Mirar alrededor | [E]: Sacar teléfono"
 	)
-	hud.set_subtitle("Bus nocturno", "Tu teléfono está sonando...")
+	hud.set_subtitle("Bus nocturno", "Vas en camino antes de pasar donde Angela... Suena tu teléfono.")
 	hud.show_action_prompt("[E] SACAR TELÉFONO", true)
 
-	await hud.fade_from_black(0.35)
+	await hud.fade_from_black(0.6)
 
 
 func _process(delta: float) -> void:
@@ -145,7 +145,7 @@ func _on_phone_message_read(_index: int, message: Dictionary) -> void:
 
 
 func _on_all_phone_messages_read() -> void:
-	await get_tree().create_timer(0.9).timeout
+	await get_tree().create_timer(1.4).timeout
 	if not is_inside_tree():
 		return
 	_activate_bus_exit()
@@ -168,7 +168,7 @@ func _activate_bus_exit() -> void:
 	exit_nametag.visible = true
 	hud.set_hands_mode("walk")
 	hud.set_objective(
-		"ACTO 1 (Bus): El autobús paró. Camina hasta la puerta delantera.",
+		"ACTO 1 (Bus): El autobús paró en la calle. Camina hasta la puerta delantera.",
 		"WASD / Flechas: Caminar por el pasillo | [E] en la puerta: Bajar a la calle"
 	)
 
@@ -211,7 +211,7 @@ func _exit_to_streets() -> void:
 	player.set_static_mode(true, false)
 	hud.set_hands_mode("none")
 	hud.hide_action_prompt()
-	await hud.fade_to_black(0.4)
+	await hud.fade_to_black(0.45)
 	if not is_inside_tree():
 		return
 	GameState.go_to_scene(GameState.ACT1_STREETS_SCENE, 1)

@@ -74,13 +74,13 @@ func _on_continue_pressed() -> void:
 
 func _refresh_endings_ui() -> void:
 	var unlocked: Array[int] = GameState.get_unlocked_endings()
-	var endings_text: String = "Finales desbloqueados: 0/5 (solo 1 es bueno)"
+	var endings_text: String = "Finales desbloqueados: 0/6 (2 finales felices)"
 	if not unlocked.is_empty():
 		var names: PackedStringArray = []
 		for id: int in unlocked:
 			var meta: Dictionary = GameState.get_ending_meta(id)
 			names.append(str(meta.get("name", "Final %d" % id)))
-		endings_text = "Finales desbloqueados (%d/5): %s" % [unlocked.size(), " • ".join(names)]
+		endings_text = "Finales desbloqueados (%d/6): %s" % [unlocked.size(), " • ".join(names)]
 
 	var unlocked_achs: Array[String] = GameState.get_unlocked_achievements()
 	if not unlocked_achs.is_empty():
