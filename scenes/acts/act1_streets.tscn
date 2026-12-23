@@ -196,7 +196,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -40)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0, -40)
 
 [node name="EnviroCaminoAioria" parent="StreetGeometry" instance=ExtResource("8_camino_aioria")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -86)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -90)
 
 [node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -22)

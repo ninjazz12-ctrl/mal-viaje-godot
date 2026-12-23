@@ -751,7 +751,17 @@ func _test_act1_flow() -> void:
 	await physics_frame
 	assert(doom._kills >= 1 and doom._gore.active_ragdolls.size() >= 1, "Un tiro letal cercano debe generar un ragdoll físico con sangre en el suelo")
 	assert(doom._gore._pools.size() >= 1 and doom._gore._shells.size() >= 1, "Debe expulsar casquillos y generar charcos de sangre")
-	doom._on_belongings_entered(doom.player)
+	# Verificar que se puede caminar sin bloqueo dentro de AioriaHouse hasta BelongingsArea.
+	doom.player.global_position = Vector3(0.0, 0.1, -64.0)
+	doom.player.rotation.y = 0.0
+	await physics_frame
+	Input.action_press("move_forward")
+	for _i: int in 180:
+		await physics_frame
+		if doom._in_belongings_zone:
+			break
+	Input.action_release("move_forward")
+	assert(doom.player.global_position.z < -72.0 and doom._in_belongings_zone, "La entrada y el cuarto de pertenencias en AioriaHouse deben ser caminables (z=%.2f)" % doom.player.global_position.z)
 	doom._collect_belongings()
 	assert(doom.victory_layer.visible and gs.is_ending_unlocked(3), "Recoger pertenencias en la casa de Aioria Mujer debe completar Acto 7")
 	assert(doom.btn_final_room != null, "Acto 7 debe incluir botón para volver al Cuarto Vacío")

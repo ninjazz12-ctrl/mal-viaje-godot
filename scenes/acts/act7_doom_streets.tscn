@@ -117,7 +117,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -50)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 30, 0, -50)
 
 [node name="EnviroCaminoAioria" parent="StreetGeometry" instance=ExtResource("7_camino_aioria")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -88)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -104)
 
 [node name="GroundCollider" type="CSGBox3D" parent="StreetGeometry"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.09, -41)
@@ -197,7 +197,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, -66.8)
 display_name = "CASA DE AIORIA MUJER"
 
 [node name="InteriorFloor" type="CSGBox3D" parent="AioriaHouse"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, -74.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, -74.0)
 size = Vector3(12.0, 0.12, 13.0)
 material = SubResource("StandardMaterial3D_house_floor")
 
