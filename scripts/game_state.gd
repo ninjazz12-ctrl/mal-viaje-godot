@@ -51,6 +51,21 @@ const ACT6_HOSPITAL_SCENE: String = "res://scenes/acts/act6_hospital.tscn"
 const ACT7_DOOM_SCENE: String = "res://scenes/acts/act7_doom_streets.tscn"
 const ACT8_FINAL_ROOM_SCENE: String = "res://scenes/acts/act8_final_room.tscn"
 
+const STORY_SCENE_ORDER: Array[String] = [
+	ACT1_BUS_SCENE,
+	ACT1_STREETS_SCENE,
+	PROLOGUE_DAY1_SCENE,
+	PROLOGUE_DAY2_SCENE,
+	ACT2_HOUSE_SCENE,
+	ACT2B_CONTAINMENT_SCENE,
+	ACT3_ROOM_SCENE,
+	ACT4_BACKROOMS_SCENE,
+	ACT4_EYES_SCENE,
+	ACT5_BOSS_SCENE,
+	ACT6_HOSPITAL_SCENE,
+	ACT7_DOOM_SCENE,
+	ACT8_FINAL_ROOM_SCENE
+]
 const MAX_ROOM_LOOPS: int = 4
 const DEFAULT_BOSS_PLAYER_HP: int = 4
 const DEFAULT_BOSS_HP: float = 100.0
@@ -130,6 +145,7 @@ var has_gatorade: bool = false
 var pizzas_carried: int = 0
 var phone_broken: bool = false
 var highest_act_reached: int = 1
+var highest_scene_path: String = ACT1_BUS_SCENE
 var body: BodySystem
 
 var audio_muted: bool = false
@@ -193,14 +209,23 @@ func go_to_menu() -> void:
 	go_to_scene(MAIN_MENU_SCENE, 0)
 
 
-func go_to_scene(scene_path: String, act_number: int = -1) -> void:
+func go_to_scene(scene_path: String, act_number: int = -1, record_progress: bool = true) -> void:
 	if _is_loading_scene:
 		return
 	if act_number >= 0:
 		current_act = act_number
-		if act_number > highest_act_reached and act_number <= 7:
-			highest_act_reached = act_number
-			save_endings()
+		if record_progress and scene_path != MAIN_MENU_SCENE:
+			var changed: bool = false
+			if act_number > highest_act_reached and act_number <= 8:
+				highest_act_reached = act_number
+				changed = true
+			var new_idx: int = STORY_SCENE_ORDER.find(scene_path)
+			var cur_idx: int = STORY_SCENE_ORDER.find(highest_scene_path)
+			if new_idx != -1 and new_idx >= cur_idx and highest_scene_path != scene_path:
+				highest_scene_path = scene_path
+				changed = true
+			if changed:
+				save_endings()
 	if not ResourceLoader.exists(scene_path):
 		push_error("GameState: escena no encontrada en %s" % scene_path)
 		return
@@ -350,7 +375,10 @@ func load_endings() -> void:
 	for ach_id: String in ACHIEVEMENTS_META.keys():
 		_unlocked_achievements[ach_id] = bool(cfg.get_value(ACHIEVEMENTS_SECTION, ach_id, false))
 	permanent_glitch_loop = bool(cfg.get_value(STATE_SECTION, "permanent_glitch_loop", false))
-	highest_act_reached = clampi(int(cfg.get_value(STATE_SECTION, "highest_act_reached", 1)), 1, 7)
+	highest_act_reached = clampi(int(cfg.get_value(STATE_SECTION, "highest_act_reached", 1)), 1, 8)
+	highest_scene_path = str(cfg.get_value(STATE_SECTION, "highest_scene_path", ""))
+	if highest_scene_path.is_empty() or not ResourceLoader.exists(highest_scene_path):
+		highest_scene_path = _fallback_scene_for_act(highest_act_reached)
 
 
 func save_endings() -> Error:
@@ -361,6 +389,7 @@ func save_endings() -> Error:
 		cfg.set_value(ACHIEVEMENTS_SECTION, ach_id, bool(_unlocked_achievements.get(ach_id, false)))
 	cfg.set_value(STATE_SECTION, "permanent_glitch_loop", permanent_glitch_loop)
 	cfg.set_value(STATE_SECTION, "highest_act_reached", highest_act_reached)
+	cfg.set_value(STATE_SECTION, "highest_scene_path", highest_scene_path)
 	var err: Error = cfg.save(ENDINGS_SAVE_PATH)
 	if err != OK:
 		push_warning("GameState: no se pudo guardar %s (código %d)" % [ENDINGS_SAVE_PATH, err])
@@ -430,6 +459,50 @@ func apply_settings(apply_window: bool = true) -> void:
 func get_pixel_vertical_res() -> float:
 	var preset: Dictionary = PIXEL_RES_PRESETS[clampi(pixel_res_index, 0, PIXEL_RES_PRESETS.size() - 1)]
 	return float(preset.get("height", 240.0))
+
+
+func resume_saved_progress() -> void:
+	reset_run_state()
+	var target: String = highest_scene_path if (not highest_scene_path.is_empty() and ResourceLoader.exists(highest_scene_path)) else _fallback_scene_for_act(highest_act_reached)
+	go_to_scene(target, _act_for_scene(target), false)
+
+
+func _fallback_scene_for_act(act_num: int) -> String:
+	match act_num:
+		8:
+			return ACT8_FINAL_ROOM_SCENE
+		7:
+			return ACT7_DOOM_SCENE
+		6:
+			return ACT6_HOSPITAL_SCENE
+		5:
+			return ACT5_BOSS_SCENE
+		4:
+			return ACT4_BACKROOMS_SCENE
+		3:
+			return ACT3_ROOM_SCENE
+		2:
+			return ACT2_HOUSE_SCENE
+		_:
+			return ACT1_BUS_SCENE
+
+
+func _act_for_scene(scene_path: String) -> int:
+	if scene_path == ACT8_FINAL_ROOM_SCENE:
+		return 8
+	if scene_path == ACT7_DOOM_SCENE:
+		return 7
+	if scene_path == ACT6_HOSPITAL_SCENE:
+		return 6
+	if scene_path == ACT5_BOSS_SCENE:
+		return 5
+	if scene_path == ACT4_BACKROOMS_SCENE or scene_path == ACT4_EYES_SCENE:
+		return 4
+	if scene_path == ACT3_ROOM_SCENE:
+		return 3
+	if scene_path == ACT2_HOUSE_SCENE or scene_path == ACT2B_CONTAINMENT_SCENE:
+		return 2
+	return 1
 
 
 func _ensure_default_input_actions() -> void:

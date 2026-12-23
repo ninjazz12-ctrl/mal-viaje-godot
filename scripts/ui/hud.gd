@@ -221,6 +221,8 @@ func _exit_tree() -> void:
 			GameState.body.limb_damaged.disconnect(_on_body_limb_damaged)
 		if GameState.body.item_applied.is_connected(_on_body_item_applied):
 			GameState.body.item_applied.disconnect(_on_body_item_applied)
+	if GameState.trip_intensity_changed.is_connected(_on_trip_intensity_changed):
+		GameState.trip_intensity_changed.disconnect(_on_trip_intensity_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -354,8 +356,6 @@ func set_anatomy_visible(visible_flag: bool) -> void:
 
 
 func show_body_toast(text: String, color: Color = Color("#00ff47")) -> void:
-	if not auto_glitch_text_enabled:
-		return
 	body_toast_label.text = text
 	body_toast_label.add_theme_color_override("font_color", color)
 	body_toast_label.visible = true
@@ -812,15 +812,15 @@ func _draw_ring_qte() -> void:
 	# Fondo circular oscuro detrás de la tecla.
 	_ring_qte_canvas.draw_circle(center, 44.0, Color(0.02, 0.03, 0.02, 0.88))
 
-	# Zona objetivo (anillo verde entre radio 46 y 62).
+	# Zona objetivo (anillo verde entre radio 46 y 78, equivalente exacto a ratio [0.50, 0.90]).
 	var zone_col: Color = Color(0.0, 1.0, 0.35, 0.38 if in_sweet else 0.18)
-	_ring_qte_canvas.draw_arc(center, 54.0, 0.0, TAU, 48, zone_col, 14.0, true)
+	_ring_qte_canvas.draw_arc(center, 62.0, 0.0, TAU, 48, zone_col, 30.0, true)
 	_ring_qte_canvas.draw_arc(center, 46.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
-	_ring_qte_canvas.draw_arc(center, 62.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
+	_ring_qte_canvas.draw_arc(center, 78.0, 0.0, TAU, 48, Color(0.0, 1.0, 0.35, 0.92), 2.5, true)
 
 	# Anillo exterior que se contrae hacia la zona verde.
 	if _ring_qte_active:
-		var outer_r: float = lerpf(132.0, 26.0, ratio)
+		var outer_r: float = lerpf(118.0, 38.0, ratio)
 		var ring_col: Color = Color("#00ff47") if in_sweet else (Color("#ff4d5a") if ratio > 0.90 else Color("#ffd84d"))
 		_ring_qte_canvas.draw_arc(center, outer_r, 0.0, TAU, 56, ring_col, 5.0, true)
 

@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://assets/3d/FINAL CUARTO/monster_3.glb" id="7_monster3"]
 
 [sub_resource type="Environment" id="Environment_backrooms"]
+resource_local_to_scene = true
 background_mode = 1
 background_color = Color(0.14, 0.12, 0.05, 1)
 ambient_light_source = 2
@@ -124,16 +125,16 @@ omni_range = 15.0
 [node name="EnviroBackrooms" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
 
 [node name="EnviroBackroomsRepNorth" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -58)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -76)
 
 [node name="EnviroBackroomsRepSouth" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 58)
 
 [node name="EnviroBackroomsRepEast" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 0, 0)
 
 [node name="EnviroBackroomsRepWest" parent="BackroomsShell" instance=ExtResource("6_env_backrooms")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, 0)
 
 [node name="MazeWalls" type="Node3D" parent="."]
 

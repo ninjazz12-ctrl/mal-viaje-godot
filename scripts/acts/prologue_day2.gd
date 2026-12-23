@@ -163,6 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 				if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 					player.set_mouse_captured(true)
+					get_viewport().set_input_as_handled()
 				else:
 					_fire_laser_tag()
 		return

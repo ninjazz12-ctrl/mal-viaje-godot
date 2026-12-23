@@ -363,6 +363,8 @@ func _update_demons(delta: float) -> void:
 		var look_target := Vector3(p_pos.x, d_pos.y, p_pos.z)
 		if dist > 0.1:
 			node.look_at(look_target, Vector3.UP)
+			if str(d["kind"]) in ["demon", "wolf"]:
+				node.rotate_y(PI)
 
 		var acd: float = float(d["attack_cd"]) - delta
 		d["attack_cd"] = acd
@@ -444,7 +446,6 @@ func _fire_weapon() -> void:
 	_recoil_kick = 1.0
 	_fov_punch = 4.5 if sound_kind == "shotgun" else 2.2
 	if not is_melee:
-		muzzle_flash.visible = true
 		if _muzzle_light_3d != null:
 			_muzzle_light_3d.light_energy = 5.2
 		if _gore != null:
@@ -459,8 +460,10 @@ func _fire_weapon() -> void:
 			_play_delayed_pump()
 
 	# Sacudida cruda y asimétrica de cámara al disparar.
-	player.camera.rotation.x = clampf(player.camera.rotation.x + float(spec["cam_kick"]), deg_to_rad(-80.0), deg_to_rad(80.0))
-	player.rotation.y += _rng.randf_range(-0.014, 0.014) * (1.6 if sound_kind == "shotgun" else 0.7)
+	player.apply_recoil(
+		float(spec["cam_kick"]),
+		_rng.randf_range(-0.014, 0.014) * (1.6 if sound_kind == "shotgun" else 0.7)
+	)
 
 	var cam_origin: Vector3 = player.camera.global_position
 	var cam_basis: Basis = player.camera.global_transform.basis
@@ -644,7 +647,6 @@ func _collect_belongings() -> void:
 	doom_hud.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-	GameState.unlock_ending(3)
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.stop_loops()

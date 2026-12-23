@@ -53,6 +53,7 @@ var _voice_distortion_amount: float = 0.0
 var _voice_queue: Array[AudioStream] = []
 var _voice_index: int = -1
 var _voice_gap: float = 0.2
+var _voice_queue_id: int = 0
 
 var _demon_player: AudioStreamPlayer
 var _demon_bus_idx: int = -1
@@ -256,11 +257,13 @@ func play_voice_queue(streams: Array, gap_seconds: float = 0.2) -> void:
 	if _voice_queue.is_empty():
 		voice_queue_finished.emit()
 		return
+	_voice_queue_id += 1
 	_voice_index = 0
 	_play_current_queued_voice()
 
 
 func stop_voice() -> void:
+	_voice_queue_id += 1
 	_voice_queue.clear()
 	_voice_index = -1
 	set_voice_distortion(0.0)
@@ -475,9 +478,10 @@ func _on_voice_finished() -> void:
 		_voice_index = -1
 		voice_queue_finished.emit()
 		return
+	var q_id: int = _voice_queue_id
 	if _voice_gap > 0.0:
 		await get_tree().create_timer(_voice_gap).timeout
-		if not is_inside_tree() or _voice_queue.is_empty():
+		if not is_inside_tree() or q_id != _voice_queue_id or _voice_queue.is_empty():
 			return
 	_voice_index = expected_idx
 	_play_current_queued_voice()

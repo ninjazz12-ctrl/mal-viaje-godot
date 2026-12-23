@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://assets/3d/backrooms_demon.glb" id="4_backrooms_demon"]
 
 [sub_resource type="Environment" id="Environment_final_room"]
+resource_local_to_scene = true
 background_mode = 1
 background_color = Color(0.04, 0.04, 0.045, 1)
 ambient_light_source = 2

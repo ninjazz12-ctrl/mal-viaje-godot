@@ -429,6 +429,7 @@ func _update_wolf_chase(delta: float) -> void:
 	var dist: float = to_p.length()
 	if dist > 0.08:
 		wolf_demon.look_at(target_xz, Vector3.UP)
+		wolf_demon.rotate_y(PI)
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:

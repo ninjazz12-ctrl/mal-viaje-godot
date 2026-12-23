@@ -2,7 +2,7 @@ extends Node3D
 ## Escena intermedia tras Acto 2: choque contra el tendedero, contención por dos figuras,
 ## llegada de la policía (3 cambiaformas) y descenso a las escaleras inferiores sin luz (23:00).
 
-enum ContainmentStage { WALK_TENDEDERO, RESTRAINED_TWO, POLICE_ARRIVAL, STAIRS_DESCENT, DONE }
+enum ContainmentStage { WALK_TENDEDERO, RESTRAINED_TWO, POLICE_ARRIVAL, STAIRS_DESCENT, DONE, GAME_OVER }
 
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
 
@@ -44,6 +44,8 @@ func _ready() -> void:
 	tendedero_area.body_entered.connect(_on_tendedero_entered)
 	hud.menu_requested.connect(_return_to_menu)
 	hud.action_pressed.connect(_on_contextual_action)
+	if GameState.body != null:
+		GameState.body.collapsed.connect(_on_body_collapsed)
 
 	_init_shapeshifters()
 
@@ -98,6 +100,10 @@ func _physics_process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _stage == ContainmentStage.GAME_OVER:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			_retry_containment()
+		return
 	if _stage == ContainmentStage.RESTRAINED_TWO:
 		if event.is_action_pressed("interact") or event.is_action_pressed("shove_dash"):
 			_on_contextual_action()
@@ -106,6 +112,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_contextual_action() -> void:
+	if _stage == ContainmentStage.GAME_OVER:
+		_retry_containment()
+		return
 	if _stage == ContainmentStage.RESTRAINED_TWO:
 		_struggle_pct = minf(100.0, _struggle_pct + 13.0)
 		hud.update_qte_meter(_struggle_pct, _police_pct)
@@ -281,6 +290,28 @@ func _finish_to_act3() -> void:
 		return
 	GameState.trip_intensity = 0.22 if GameState.permanent_glitch_loop else 0.1
 	GameState.go_to_scene(GameState.ACT3_ROOM_SCENE, 3)
+
+
+func _on_body_collapsed(_cause: String) -> void:
+	if _transitioning or _stage == ContainmentStage.STAIRS_DESCENT or _stage == ContainmentStage.DONE or _stage == ContainmentStage.GAME_OVER:
+		return
+	_stage = ContainmentStage.GAME_OVER
+	hud.hide_center_meter()
+	hud.set_hands_mode("none")
+	player.set_static_mode(true, false)
+	hud.set_subtitle("CAÍSTE", "\"Perdiste demasiada sangre en la contención... Pulsa [E] para reintentar.\"", true)
+	hud.show_action_prompt("[E] REINTENTAR", true)
+
+
+func _retry_containment() -> void:
+	if GameState.body != null:
+		GameState.body.recover_for_retry()
+	GameState.go_to_scene(GameState.ACT2B_CONTAINMENT_SCENE, 2, false)
+
+
+func _exit_tree() -> void:
+	if GameState.body != null and GameState.body.collapsed.is_connected(_on_body_collapsed):
+		GameState.body.collapsed.disconnect(_on_body_collapsed)
 
 
 func _return_to_menu() -> void:

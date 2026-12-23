@@ -652,6 +652,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
 				if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 					player.set_mouse_captured(true)
+					get_viewport().set_input_as_handled()
+					return
 				_try_punch_input()
 		return
 
@@ -665,6 +667,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event.is_action_pressed("interact"):
 		_on_contextual_action()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _phase in [Act2Phase.TALKING, Act2Phase.WAIT_SECOND_DOSE, Act2Phase.PSYCHOSIS]:
+			_on_contextual_action()
 
 
 func _on_contextual_action() -> void:
@@ -1031,6 +1037,8 @@ func _knock_down_npc_body(npc: Dictionary) -> void:
 
 func _trigger_final_knockdown(fallen_npc: Dictionary) -> void:
 	_phase = Act2Phase.KNOCKDOWN_REALIZATION
+	if GameState.body != null:
+		GameState.body.simulation_active = false
 	_fallen_npc = fallen_npc
 	_morph_level = 1.0
 	_knock_down_npc_body(fallen_npc)
@@ -1127,9 +1135,10 @@ func _npc_attack_player(npc: Dictionary) -> void:
 
 
 func _on_body_collapsed(_cause: String) -> void:
-	if _phase != Act2Phase.FIGHT_NPCS:
+	if _phase != Act2Phase.FIGHT_NPCS and _phase != Act2Phase.THROWING:
 		return
 	_phase = Act2Phase.GAME_OVER
+	_phone_flying = false
 	hud.hide_phone()
 	hud.set_hands_mode("none")
 	player.set_static_mode(true, false)

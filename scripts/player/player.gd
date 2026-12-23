@@ -86,6 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			set_mouse_captured(true)
+			get_viewport().set_input_as_handled()
 			return
 
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -198,6 +199,13 @@ func get_hand_anchor() -> Node3D:
 
 func set_camera_fov(fov_deg: float) -> void:
 	camera.fov = fov_deg
+
+
+func apply_recoil(pitch_delta: float, yaw_delta: float = 0.0) -> void:
+	_pitch = clampf(_pitch + pitch_delta, deg_to_rad(-80.0), deg_to_rad(80.0))
+	camera.rotation.x = _pitch
+	if not is_zero_approx(yaw_delta):
+		rotate_y(yaw_delta)
 
 
 func _apply_static_mode_state() -> void:

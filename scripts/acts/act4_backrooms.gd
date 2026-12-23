@@ -263,6 +263,8 @@ func _trigger_caught() -> void:
 	maze_walls.visible = false
 	fluorescent_panels.visible = false
 	exit_door.visible = false
+	medkit_pickup.visible = false
+	medkit_pickup.set_deferred("monitoring", false)
 	shadow_entity.visible = false
 	lights_group.visible = false
 	if world_env.environment != null:

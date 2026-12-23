@@ -41,7 +41,7 @@ var _has_water: bool = false
 var _has_food: bool = false
 var _has_charged: bool = false
 var _talk_idx: int = -1
-var _zone: String = ""
+var _zones: Array[String] = []
 var _transitioning: bool = false
 
 
@@ -64,6 +64,7 @@ func _ready() -> void:
 
 	hud.menu_requested.connect(func() -> void: GameState.go_to_menu())
 	hud.action_pressed.connect(_on_contextual_action)
+	hud.all_phone_messages_read.connect(_on_phone_read_day1)
 	hud.set_anatomy_visible(false)
 	hud.set_boss_hud(false)
 	hud.set_hands_mode("walk")
@@ -98,39 +99,64 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _connect_zone(area: Area3D, tag: String) -> void:
 	area.body_entered.connect(func(b: Node3D) -> void:
-		if b == player:
-			_zone = tag
+		if b == player and not _zones.has(tag):
+			_zones.append(tag)
 			_refresh_prompt()
 	)
 	area.body_exited.connect(func(b: Node3D) -> void:
-		if b == player and _zone == tag:
-			_zone = ""
+		if b == player:
+			_zones.erase(tag)
+			if tag == "charger" and hud.phone_panel.visible:
+				hud.hide_phone()
+				player.set_mouse_captured(true)
 			_refresh_prompt()
 	)
+
+
+func _active_zone() -> String:
+	for i: int in range(_zones.size() - 1, -1, -1):
+		var z: String = _zones[i]
+		if z == "water" and _has_water:
+			continue
+		if z == "food" and _has_food:
+			continue
+		if z == "charger" and _has_charged:
+			continue
+		return z
+	return ""
+
+
+func _on_phone_read_day1() -> void:
+	hud.hide_phone()
+	player.set_mouse_captured(true)
+	if _stage == Day1Stage.TALK_ANGELA:
+		hud.set_subtitle("Patrick", "\"Teléfono al 100%. Ahora hablo con Angela.\"")
+	_refresh_prompt()
 
 
 func _refresh_prompt() -> void:
 	if _transitioning:
 		hud.hide_action_prompt()
 		return
+	var zone: String = _active_zone()
 	if _stage == Day1Stage.PREP_TASKS:
-		if _zone == "water" and not _has_water:
+		if zone == "water" and not _has_water:
 			hud.show_action_prompt("[E] TOMAR AGUA")
-		elif _zone == "food" and not _has_food:
+		elif zone == "food" and not _has_food:
 			hud.show_action_prompt("[E] COMER")
-		elif _zone == "charger" and not _has_charged:
+		elif zone == "charger" and not _has_charged:
 			hud.show_action_prompt("[E] CARGAR TELÉFONO")
-		elif _zone == "talk":
+		elif zone == "talk":
 			hud.show_action_prompt("PRIMERO: AGUA, COMIDA Y CARGAR TELÉFONO")
 		else:
 			hud.hide_action_prompt()
 	elif _stage == Day1Stage.TALK_ANGELA:
-		if _zone == "talk" or _talk_idx >= 0:
+		if zone == "talk" or _talk_idx >= 0:
 			var label: String = "[E] SEGUIR HABLANDO (%d/%d)" % [maxi(_talk_idx + 1, 1), TALK_BEATS.size()] if _talk_idx >= 0 else "[E] HABLAR CON ANGELA"
 			hud.show_action_prompt(label, true)
 		else:
 			hud.hide_action_prompt()
-	elif _stage == Day1Stage.READY_TO_LEAVE and _zone == "exit":
+	elif _stage == Day1Stage.READY_TO_LEAVE and zone == "exit":
 		hud.show_action_prompt("[E] IRTE CON TUS HERMANOS", true)
 	else:
 		hud.hide_action_prompt()
@@ -139,38 +165,44 @@ func _refresh_prompt() -> void:
 func _on_contextual_action() -> void:
 	if _transitioning:
 		return
+	var zone: String = _active_zone()
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if _stage == Day1Stage.PREP_TASKS:
-		if _zone == "water" and not _has_water:
+		if zone == "water" and not _has_water:
 			_has_water = true
 			water_area.visible = false
 			water_area.set_deferred("monitoring", false)
+			_zones.erase("water")
 			if sm != null:
 				sm.play_heal()
 			hud.set_subtitle("Patrick", "\"El agua me cayó súper bien.\"")
 			_check_tasks_complete()
-		elif _zone == "food" and not _has_food:
+		elif zone == "food" and not _has_food:
 			_has_food = true
 			food_area.visible = false
 			food_area.set_deferred("monitoring", false)
+			_zones.erase("food")
 			if sm != null:
 				sm.play_beep(480.0, 720.0)
 			hud.set_subtitle("Patrick", "\"Comida casera... hacía falta desayunar tranquilo.\"")
 			_check_tasks_complete()
-		elif _zone == "charger" and not _has_charged:
+		elif zone == "charger" and not _has_charged:
 			_has_charged = true
 			charger_area.visible = false
 			charger_area.set_deferred("monitoring", false)
+			_zones.erase("charger")
 			if sm != null:
 				sm.play_beep(620.0, 920.0)
+			player.set_mouse_captured(false)
 			hud.show_phone(PHONE_CHARGED_MSG, "10:42", "BAT 100%", true)
-			hud.set_subtitle("Patrick", "\"Teléfono al 100%. Mis hermanos pasan por mí al mediodía.\"")
+			hud.set_subtitle("Patrick", "\"Teléfono al 100%. Lee el mensaje o muévete para guardar.\"")
 			_check_tasks_complete()
 		_refresh_prompt()
 		return
 
-	if _stage == Day1Stage.TALK_ANGELA and (_zone == "talk" or _talk_idx >= 0):
+	if _stage == Day1Stage.TALK_ANGELA and (zone == "talk" or _talk_idx >= 0):
 		hud.hide_phone()
+		player.set_mouse_captured(true)
 		_talk_idx += 1
 		if _talk_idx < TALK_BEATS.size():
 			var beat: Dictionary = TALK_BEATS[_talk_idx]
@@ -182,7 +214,7 @@ func _on_contextual_action() -> void:
 			_unlock_exit_door()
 		return
 
-	if _stage == Day1Stage.READY_TO_LEAVE and _zone == "exit":
+	if _stage == Day1Stage.READY_TO_LEAVE and zone == "exit":
 		_leave_with_brothers()
 
 

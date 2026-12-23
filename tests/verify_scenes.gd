@@ -296,15 +296,15 @@ func _test_act1_flow() -> void:
 	root.add_child(day1)
 	await process_frame
 	assert(day1.get_node_or_null("AngelaNpc/AngelaModel") != null, "Día 1 debe mostrar a Angela en su casa")
-	day1._zone = "water"
+	day1._zones.assign(["water"])
 	day1._on_contextual_action()
-	day1._zone = "food"
+	day1._zones.assign(["food"])
 	day1._on_contextual_action()
-	day1._zone = "charger"
+	day1._zones.assign(["charger"])
 	day1._on_contextual_action()
 	assert(day1._has_water and day1._has_food and day1._has_charged and day1._stage == day1.Day1Stage.TALK_ANGELA, "Día 1 debe desbloquear la charla tras agua, comida y cargar teléfono")
 	for _t: int in day1.TALK_BEATS.size() + 1:
-		day1._zone = "talk"
+		day1._zones.assign(["talk"])
 		day1._on_contextual_action()
 	assert(day1._stage == day1.Day1Stage.READY_TO_LEAVE and day1.exit_nametag.visible, "Tras hablar con Angela debe desbloquear salir con los hermanos")
 	day1.queue_free()
@@ -467,6 +467,8 @@ func _test_act1_flow() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs_ach.ENDINGS_SAVE_PATH))
 
+	var prev_glitch_house: bool = gs.permanent_glitch_loop
+	gs.permanent_glitch_loop = false
 	var house: Node3D = (load("res://scenes/acts/act2_house.tscn") as PackedScene).instantiate()
 	root.add_child(house)
 	await process_frame
@@ -707,8 +709,10 @@ func _test_act1_flow() -> void:
 	var prev_cfg := ConfigFile.new()
 	if had_backup:
 		prev_cfg.load(gs.ENDINGS_SAVE_PATH)
+	var prev_end1: bool = gs.is_ending_unlocked(1)
 	var prev_end2: bool = gs.is_ending_unlocked(2)
 	var prev_end3: bool = gs.is_ending_unlocked(3)
+	var prev_end4: bool = gs.is_ending_unlocked(4)
 
 	var hospital: Node3D = (load("res://scenes/acts/act6_hospital.tscn") as PackedScene).instantiate()
 	root.add_child(hospital)
@@ -763,8 +767,9 @@ func _test_act1_flow() -> void:
 			break
 	Input.action_release("move_forward")
 	assert(doom.player.global_position.z < -72.0 and doom._in_belongings_zone, "La entrada y el cuarto de pertenencias en AioriaHouse deben ser caminables (z=%.2f)" % doom.player.global_position.z)
+	gs._unlocked_endings[3] = false
 	doom._collect_belongings()
-	assert(doom.victory_layer.visible and gs.is_ending_unlocked(3), "Recoger pertenencias en la casa de Aioria Mujer debe completar Acto 7")
+	assert(doom.victory_layer.visible and not gs.is_ending_unlocked(3), "Recoger pertenencias en la casa de Aioria Mujer debe completar Acto 7 sin duplicar el Final 3")
 	assert(doom.btn_final_room != null, "Acto 7 debe incluir botón para volver al Cuarto Vacío")
 	doom.queue_free()
 
@@ -784,10 +789,16 @@ func _test_act1_flow() -> void:
 	await process_frame
 	final_room._process(0.1)
 	assert(final_room._is_observed and final_room._stare_scares >= 1, "Al volver a mirarlo debe disparar tensión visual")
+	final_room._trigger_escaped()
+	await create_timer(0.95).timeout
+	assert(gs.is_ending_unlocked(3) and final_room.hud.action_button.visible and final_room.hud.fade_overlay.modulate.a < 0.05, "Escapar del Acto 8 debe desbloquear Final 3 con el botón visible")
 	final_room.queue_free()
 
+	gs._unlocked_endings[1] = prev_end1
 	gs._unlocked_endings[2] = prev_end2
 	gs._unlocked_endings[3] = prev_end3
+	gs._unlocked_endings[4] = prev_end4
+	gs.permanent_glitch_loop = prev_glitch_house
 	if had_backup:
 		prev_cfg.save(gs.ENDINGS_SAVE_PATH)
 	else:

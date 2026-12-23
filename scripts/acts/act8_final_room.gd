@@ -164,11 +164,17 @@ func _on_exit_exited(body: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _stage == FinalRoomStage.ACTIVE and _in_exit_zone and event.is_action_pressed("interact"):
+	if _transitioning:
+		return
+	if _stage == FinalRoomStage.ESCAPED and (event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")):
+		_return_to_menu()
+	elif _stage == FinalRoomStage.ACTIVE and _in_exit_zone and event.is_action_pressed("interact"):
 		_trigger_escaped()
 
 
 func _on_contextual_action() -> void:
+	if _transitioning:
+		return
 	if _stage == FinalRoomStage.ESCAPED:
 		_return_to_menu()
 	elif _stage == FinalRoomStage.ACTIVE and _in_exit_zone:
@@ -195,7 +201,19 @@ func _trigger_escaped() -> void:
 	await hud.fade_to_black(0.75)
 	if not is_inside_tree():
 		return
-	hud.show_action_prompt("VOLVER AL MENÚ PRINCIPAL", true)
+	GameState.trip_intensity = 0.0
+	room_shell.visible = false
+	entity_node.visible = false
+	exit_door.visible = false
+	room_light.visible = false
+	corner_light.visible = false
+	if world_env.environment != null:
+		world_env.environment.background_color = Color.BLACK
+		world_env.environment.ambient_light_energy = 0.0
+		world_env.environment.fog_enabled = false
+	hud.fade_overlay.modulate.a = 0.0
+	hud.set_subtitle("FINAL 3/6 — TODO ES IA", "Saliste del cuarto vacío. 2, 2, 2... 3, 3, 3... Nada era real.", true)
+	hud.show_action_prompt("[E] VOLVER AL MENÚ PRINCIPAL", true)
 	_transitioning = false
 
 

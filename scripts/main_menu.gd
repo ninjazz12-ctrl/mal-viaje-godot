@@ -41,35 +41,32 @@ func _ready() -> void:
 	options_menu.closed.connect(func() -> void: btn_options.grab_focus())
 	btn_quit.pressed.connect(func() -> void: get_tree().quit())
 
-	GameState.ending_unlocked.connect(func(_id: int) -> void: _refresh_endings_ui())
-	GameState.achievement_unlocked.connect(func(_id: String) -> void: _refresh_endings_ui())
+	GameState.ending_unlocked.connect(_on_progress_changed)
+	GameState.achievement_unlocked.connect(_on_progress_changed)
 	_refresh_endings_ui()
 
-	var default_btn: Button = btn_continue if (GameState.get_unlocked_count() > 0 or GameState.highest_act_reached > 1) else btn_new_game
+	var default_btn: Button = btn_continue if (GameState.get_unlocked_count() > 0 or GameState.highest_act_reached > 1 or GameState.highest_scene_path != GameState.ACT1_BUS_SCENE) else btn_new_game
 	default_btn.grab_focus()
+
+
+func _exit_tree() -> void:
+	if GameState.ending_unlocked.is_connected(_on_progress_changed):
+		GameState.ending_unlocked.disconnect(_on_progress_changed)
+	if GameState.achievement_unlocked.is_connected(_on_progress_changed):
+		GameState.achievement_unlocked.disconnect(_on_progress_changed)
+
+
+func _on_progress_changed(_arg: Variant = null) -> void:
+	_refresh_endings_ui()
 
 
 func _launch_act(scene_path: String, act_num: int) -> void:
 	GameState.reset_run_state()
-	GameState.go_to_scene(scene_path, act_num)
+	GameState.go_to_scene(scene_path, act_num, false)
 
 
 func _on_continue_pressed() -> void:
-	GameState.reset_run_state()
-	if GameState.highest_act_reached >= 7:
-		GameState.go_to_scene(GameState.ACT7_DOOM_SCENE, 7)
-	elif GameState.highest_act_reached >= 6:
-		GameState.go_to_scene(GameState.ACT6_HOSPITAL_SCENE, 6)
-	elif GameState.highest_act_reached >= 5:
-		GameState.go_to_scene(GameState.ACT5_BOSS_SCENE, 5)
-	elif GameState.highest_act_reached >= 4:
-		GameState.go_to_scene(GameState.ACT4_BACKROOMS_SCENE, 4)
-	elif GameState.highest_act_reached >= 3:
-		GameState.go_to_scene(GameState.ACT3_ROOM_SCENE, 3)
-	elif GameState.highest_act_reached >= 2:
-		GameState.go_to_scene(GameState.ACT2_HOUSE_SCENE, 2)
-	else:
-		GameState.start_new_story(false)
+	GameState.resume_saved_progress()
 
 
 func _refresh_endings_ui() -> void:

@@ -53,7 +53,7 @@ emission_energy_multiplier = 1.1
 albedo_color = Color(0.35, 0.22, 0.14, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_interact"]
-size = Vector3(1.9, 2.0, 1.9)
+size = Vector3(1.1, 2.0, 1.3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_talk"]
 size = Vector3(2.8, 2.2, 2.8)
@@ -166,7 +166,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0.7)
 shape = SubResource("BoxShape3D_talk")
 
 [node name="WaterArea" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0.88, -1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.45, 0.88, -1.6)
 
 [node name="Visual" type="CSGCylinder3D" parent="WaterArea"]
 radius = 0.08
@@ -182,7 +182,7 @@ name_color = Color(0.45, 0.88, 1, 1)
 shape = SubResource("BoxShape3D_interact")
 
 [node name="FoodArea" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.75, 0.88, -1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.95, 0.88, -1.6)
 
 [node name="Visual" type="CSGCylinder3D" parent="FoodArea"]
 radius = 0.22

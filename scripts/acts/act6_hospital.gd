@@ -25,6 +25,7 @@ const HOSPITAL_MESSAGES: Array[Dictionary] = [
 
 var _stage: HospitalStage = HospitalStage.WAKE_UP
 var _elapsed: float = 0.0
+var _transitioning: bool = false
 
 
 func _ready() -> void:
@@ -175,6 +176,10 @@ func _show_finale_card() -> void:
 
 
 func _start_doom_escape() -> void:
+	if _transitioning:
+		return
+	_transitioning = true
+	finale_layer.visible = false
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.stop_loops()

@@ -123,11 +123,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			if mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT and (_phase == BossPhase.QTE_GRAB or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
 				_on_attack_input()
 				return
-			elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				_handle_shove_or_dash()
 				return
 
@@ -410,6 +410,7 @@ func _resolve_qte(won: bool) -> void:
 	hud.hide_center_meter()
 	_phase = BossPhase.FIGHTING
 	player.set_static_mode(false)
+	player.set_mouse_captured(true)
 	hud.set_hands_mode("pelea_1")
 	GameState.trip_intensity = 0.62
 
@@ -438,6 +439,8 @@ func _damage_player(speaker: String, line: String, is_heavy: bool = false) -> vo
 		var bleed: float = (1.6 if is_heavy else 0.9) * arms_weak
 		var frac: float = (0.38 if is_heavy else 0.18) * arms_weak
 		GameState.body.apply_random_limb_trauma(brute, bleed, frac, 13.0)
+		if _phase == BossPhase.GAME_OVER or _phase == BossPhase.VICTORY:
+			return
 		_sync_player_hp_from_body()
 	else:
 		GameState.boss_player_hp -= 1
@@ -454,7 +457,12 @@ func _damage_player(speaker: String, line: String, is_heavy: bool = false) -> vo
 
 
 func _trigger_victory() -> void:
+	if _phase == BossPhase.VICTORY or _phase == BossPhase.GAME_OVER:
+		return
 	_phase = BossPhase.VICTORY
+	if GameState.body != null:
+		GameState.body.simulation_active = false
+	GameState.unlock_ending(1)
 	_clear_projectiles()
 	hud.hide_action_prompt()
 	hud.hide_center_meter()
@@ -498,15 +506,20 @@ func _trigger_victory() -> void:
 
 
 func _trigger_game_over() -> void:
+	if _phase == BossPhase.GAME_OVER or _phase == BossPhase.VICTORY:
+		return
 	_phase = BossPhase.GAME_OVER
+	if GameState.body != null:
+		GameState.body.simulation_active = false
 	_clear_projectiles()
 	hud.hide_action_prompt()
 	hud.hide_center_meter()
 	player.set_static_mode(true, false)
 	hud.set_hands_mode("none")
+	GameState.unlock_ending(4)
 	GameState.trip_intensity = 0.95
 	hud.spawn_glitch_text("ES COMÚN", Color("#ff4d5a"))
-	hud.set_subtitle("ESSEL", "\"TU MENTE CEDIÓ. SEGUNDA OPORTUNIDAD...\"", true)
+	hud.set_subtitle("ESSEL", "\"TU MENTE CEDIÓ. ES COMÚN... SEGUNDA OPORTUNIDAD...\"", true)
 
 	await hud.fade_to_black(0.45)
 	if not is_inside_tree():
@@ -524,7 +537,7 @@ func _trigger_game_over() -> void:
 		world_env.environment.fog_enabled = false
 	hud.fade_overlay.modulate.a = 0.0
 	hud.set_boss_hud(false)
-	hud.set_objective("FIN DEL JUEGO — ESSEL DESTRUYÓ TU MENTE", "[E] / [Espacio]: Reintentar | MENÚ: Salir")
+	hud.set_objective("FIN DEL JUEGO — FINAL 4/6 DESBLOQUEADO (ES COMÚN)", "[E] / [Espacio]: Reintentar | MENÚ: Salir")
 	hud.show_action_prompt("[E] REINTENTAR JEFE FINAL", true)
 
 
@@ -542,6 +555,15 @@ func _is_player_in_melee_range(max_range: float = MELEE_RANGE) -> bool:
 
 
 func _clamp_boss_to_arena() -> void:
+	var min_clear: float = 1.32
+	for p: Vector2 in PILLAR_COORDS:
+		var dx: float = boss_node.global_position.x - p.x
+		var dz: float = boss_node.global_position.z - p.y
+		if absf(dx) < min_clear and absf(dz) < min_clear:
+			if absf(dx) > absf(dz):
+				boss_node.global_position.x = p.x + (min_clear if dx >= 0.0 else -min_clear)
+			else:
+				boss_node.global_position.z = p.y + (min_clear if dz >= 0.0 else -min_clear)
 	boss_node.global_position.x = clampf(boss_node.global_position.x, -ARENA_LIMIT + 0.9, ARENA_LIMIT - 0.9)
 	boss_node.global_position.z = clampf(boss_node.global_position.z, -ARENA_LIMIT + 0.9, ARENA_LIMIT - 0.9)
 
@@ -617,6 +639,8 @@ func _handle_shove_or_dash() -> void:
 
 
 func _on_body_collapsed(_cause: String) -> void:
+	if _phase == BossPhase.GAME_OVER or _phase == BossPhase.VICTORY:
+		return
 	GameState.boss_player_hp = 0
 	_sync_boss_hud()
 	_trigger_game_over()

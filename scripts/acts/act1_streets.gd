@@ -395,10 +395,10 @@ func _try_home_pizza_gatorade_ending() -> void:
 		return
 	_show_happy_ending(
 		6,
-		"\"Paso de ir donde Aioria sintiéndome así... me llevo el Gatorade y las pizzas a casa.\"",
+		"\"Paso de seguir con este plan sintiéndome así... me llevo el Gatorade y las pizzas a casa.\"",
 		"FINAL 6/6 DESBLOQUEADO",
 		"FINAL FELIZ 2: PIZZA Y GATORADE A CASA",
-		"Escuchaste tu mal presentimiento en Gran Vía. Regresaste sano y salvo a tu casa con tu Gatorade rojo y tus pizzas, evitando toda la locura."
+		"Escuchaste tu mal presentimiento. Regresaste sano y salvo a tu casa con tu Gatorade rojo y tus pizzas, evitando todo lo que venía."
 	)
 
 
