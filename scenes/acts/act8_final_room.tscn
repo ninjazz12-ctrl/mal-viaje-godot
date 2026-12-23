@@ -1,9 +1,10 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/acts/act8_final_room.gd" id="1_act8_script"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://assets/3d/backrooms_demon.glb" id="4_backrooms_demon"]
+[ext_resource type="PackedScene" path="res://scenes/ui/nametag_3d.tscn" id="5_nametag"]
 
 [sub_resource type="Environment" id="Environment_final_room"]
 resource_local_to_scene = true
@@ -92,6 +93,11 @@ material = SubResource("StandardMaterial3D_bare_wall")
 transform = Transform3D(0.788, 0, 0.616, 0, 1, 0, -0.616, 0, 0.788, -3.9, 0, -3.9)
 
 [node name="DemonModel" parent="CornerEntity" instance=ExtResource("4_backrooms_demon")]
+
+[node name="Nametag3D" parent="CornerEntity" instance=ExtResource("5_nametag")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.65, 0)
+display_name = "SHAUNA GORDO"
+name_color = Color(1, 0.25, 0.3, 1)
 
 [node name="ExitDoor" type="Node3D" parent="."]
 visible = false

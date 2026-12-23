@@ -786,6 +786,7 @@ func _test_act1_flow() -> void:
 	await process_frame
 	assert(not final_room.hud.subtitle_panel.visible and not final_room.hud.auto_glitch_text_enabled, "El cuarto vacío final no debe mostrar texto al iniciar")
 	assert(final_room.get_node_or_null("CornerEntity/DemonModel") != null, "Acto Final debe usar backrooms_demon.glb (intercambiado con Backrooms)")
+	assert(final_room.get_node("CornerEntity/Nametag3D").display_name == "SHAUNA GORDO", "El monstruo del último acto debe llamarse SHAUNA GORDO")
 	var m_start: Vector3 = final_room.entity_node.global_position
 	final_room._process(0.35)
 	assert(final_room._is_observed and final_room.entity_node.global_position.is_equal_approx(m_start), "El demonio de la esquina debe quedarse quieto al observarlo")
