@@ -6,6 +6,7 @@ enum BackroomsStage { EXPLORING, FINAL_CHASE, REACHED_EXIT, CAUGHT }
 const FLASHBACK_DIR: String = "res://assets/flashbacks"
 const FLASHBACK_PREFETCH_AHEAD: int = 5
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
+const FLASHBACK_INTERVAL_SEC: float = 10.0
 const STALKER_CHASE_SPEED: float = 3.25
 const STALKER_CATCH_DIST: float = 1.25
 
@@ -41,7 +42,7 @@ var _flashback_paths: Array[String] = []
 var _flashback_cache: Dictionary = {}
 var _flashback_pending: Array[String] = []
 var _flashback_index: int = 0
-var _flashback_cooldown: float = 3.2
+var _flashback_cooldown: float = FLASHBACK_INTERVAL_SEC
 var _burst_remaining: int = 0
 var _burst_step_timer: float = 0.0
 var _burst_min_hold: float = 0.11
@@ -87,7 +88,7 @@ func _ready() -> void:
 	hud.set_hands_mode("walk")
 	await hud.fade_from_black(0.75)
 	if is_inside_tree() and _stage == BackroomsStage.EXPLORING:
-		_queue_flashback_burst(3, 0.48, 0.78, 0.7)
+		_flashback_cooldown = FLASHBACK_INTERVAL_SEC
 
 
 func _process(delta: float) -> void:
@@ -182,6 +183,7 @@ func _trigger_hall_sighting() -> void:
 	_saw_hall_entity = true
 	shadow_entity.global_position = Vector3(2.0, 0.0, -4.0)
 	shadow_entity.visible = true
+	_flashback_cooldown = FLASHBACK_INTERVAL_SEC
 	_queue_flashback_burst(4, 0.42, 0.7, 0.75)
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
@@ -201,7 +203,7 @@ func _start_final_chase() -> void:
 	GameState.trip_intensity = 0.36
 	shadow_entity.global_position = Vector3(-12.0, 0.0, -19.0)
 	shadow_entity.visible = true
-	_flashback_cooldown = 2.4
+	_flashback_cooldown = FLASHBACK_INTERVAL_SEC
 	_queue_flashback_burst(3, 0.3, 0.5, 0.8)
 
 	var sm: Node = get_node_or_null("/root/SoundManager")
@@ -504,9 +506,8 @@ func _update_flashbacks(delta: float) -> void:
 
 	_flashback_cooldown -= delta
 	if _flashback_cooldown <= 0.0:
+		_flashback_cooldown = FLASHBACK_INTERVAL_SEC
 		if _stage == BackroomsStage.FINAL_CHASE:
-			_flashback_cooldown = _rng.randf_range(2.0, 3.0)
 			_queue_flashback_burst(_rng.randi_range(2, 3), 0.3, 0.5, 0.8)
 		else:
-			_flashback_cooldown = _rng.randf_range(3.8, 6.0)
 			_queue_flashback_burst(_rng.randi_range(2, 3), 0.55, 0.95, 0.72)

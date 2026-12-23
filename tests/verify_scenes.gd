@@ -647,8 +647,9 @@ func _test_act1_flow() -> void:
 	backrooms._queue_flashback_burst(1, 0.55, 0.55, 0.7)
 	backrooms._update_flashbacks(0.016)
 	assert(backrooms.flashback_layer.visible and backrooms.flashback_image.texture != null, "Al disparar ráfaga debe mostrarse el flashback en Backrooms")
+	assert(is_equal_approx(backrooms.FLASHBACK_INTERVAL_SEC, 10.0), "Flashbacks de Backrooms deben ocurrir cada 10 segundos")
 	backrooms._start_final_chase()
-	assert(backrooms.shadow_entity.visible, "La persecución final de los Backrooms debe activar ShadowEntity")
+	assert(backrooms.shadow_entity.visible and is_equal_approx(backrooms._flashback_cooldown, 10.0), "La persecución final debe activar ShadowEntity y reiniciar intervalo de flashbacks a 10s")
 	backrooms.queue_free()
 
 	var eyes_room: Node3D = (load("res://scenes/acts/act4_eyes_room.tscn") as PackedScene).instantiate()
