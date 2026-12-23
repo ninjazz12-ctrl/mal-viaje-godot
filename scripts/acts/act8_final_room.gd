@@ -15,6 +15,7 @@ const ESCAPE_UNLOCK_SEC: float = 20.0
 @onready var room_shell: Node3D = $RoomShell
 @onready var entity_node: Node3D = $CornerEntity
 @onready var demon_model: Node3D = $CornerEntity/DemonModel
+@onready var shauna_face_sticker: Sprite3D = $CornerEntity/ShaunaFaceSticker
 @onready var entity_nametag: Node3D = $CornerEntity/Nametag3D
 @onready var exit_door: Node3D = $ExitDoor
 @onready var exit_area: Area3D = $ExitArea
