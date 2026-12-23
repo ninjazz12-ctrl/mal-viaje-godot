@@ -50,6 +50,7 @@ var _voice_distort_fx: AudioEffectDistortion
 var _voice_pitch_fx: AudioEffectPitchShift
 var _voice_reverb_fx: AudioEffectReverb
 var _voice_distortion_amount: float = 0.0
+var _voice_fx_enabled: bool = false
 var _voice_queue: Array[AudioStream] = []
 var _voice_index: int = -1
 var _voice_gap: float = 0.2
@@ -82,6 +83,9 @@ var _ambient_phase_a: float = 0.0
 var _ambient_phase_b: float = 0.0
 var _ambient_lp_state: float = 0.0
 var _active_sfx: Array[Dictionary] = []
+var _zero_frames: PackedVector2Array = PackedVector2Array()
+var _ambient_frames: PackedVector2Array = PackedVector2Array()
+var _sfx_frames: PackedVector2Array = PackedVector2Array()
 var _rng := RandomNumberGenerator.new()
 
 
@@ -277,9 +281,11 @@ func set_voice_distortion(amount: float, wobble_phase: float = 0.0) -> void:
 	if _voice_bus_idx < 0:
 		return
 	var active: bool = _voice_distortion_amount > 0.01
-	AudioServer.set_bus_effect_enabled(_voice_bus_idx, 0, active)
-	AudioServer.set_bus_effect_enabled(_voice_bus_idx, 1, active)
-	AudioServer.set_bus_effect_enabled(_voice_bus_idx, 2, active)
+	if active != _voice_fx_enabled:
+		_voice_fx_enabled = active
+		AudioServer.set_bus_effect_enabled(_voice_bus_idx, 0, active)
+		AudioServer.set_bus_effect_enabled(_voice_bus_idx, 1, active)
+		AudioServer.set_bus_effect_enabled(_voice_bus_idx, 2, active)
 	if not active:
 		if _voice_player != null:
 			_voice_player.pitch_scale = 1.0
@@ -319,6 +325,7 @@ func _setup_voice_bus() -> void:
 	AudioServer.add_bus_effect(_voice_bus_idx, _voice_distort_fx)
 	AudioServer.add_bus_effect(_voice_bus_idx, _voice_pitch_fx)
 	AudioServer.add_bus_effect(_voice_bus_idx, _voice_reverb_fx)
+	_voice_fx_enabled = true
 	set_voice_distortion(0.0)
 
 
@@ -646,6 +653,13 @@ func _create_generator_player(node_name: String) -> AudioStreamPlayer:
 	return player
 
 
+func _push_silence(playback: AudioStreamGeneratorPlayback, count: int) -> void:
+	if _zero_frames.size() != count:
+		_zero_frames.resize(count)
+		_zero_frames.fill(Vector2.ZERO)
+	playback.push_buffer(_zero_frames)
+
+
 func _fill_ambient_buffer() -> void:
 	var playback := _ambient_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	if playback == null:
@@ -654,14 +668,13 @@ func _fill_ambient_buffer() -> void:
 	if avail <= 0:
 		return
 
-	var frames := PackedVector2Array()
-	frames.resize(avail)
-
 	if _ambient_mode == AmbientMode.NONE or muted:
-		for i: int in avail:
-			frames[i] = Vector2.ZERO
-		playback.push_buffer(frames)
+		_push_silence(playback, avail)
 		return
+
+	if _ambient_frames.size() != avail:
+		_ambient_frames.resize(avail)
+	var frames: PackedVector2Array = _ambient_frames
 
 	var inv_rate: float = 1.0 / MIX_RATE
 	for i: int in avail:
@@ -723,13 +736,13 @@ func _fill_sfx_buffer() -> void:
 	if avail <= 0:
 		return
 
-	var frames := PackedVector2Array()
-	frames.resize(avail)
 	if _active_sfx.is_empty() or muted:
-		for i: int in avail:
-			frames[i] = Vector2.ZERO
-		playback.push_buffer(frames)
+		_push_silence(playback, avail)
 		return
+
+	if _sfx_frames.size() != avail:
+		_sfx_frames.resize(avail)
+	var frames: PackedVector2Array = _sfx_frames
 
 	var inv_rate: float = 1.0 / MIX_RATE
 	for i: int in avail:

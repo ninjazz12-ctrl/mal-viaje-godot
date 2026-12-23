@@ -5,6 +5,7 @@ enum BackroomsStage { EXPLORING, FINAL_CHASE, REACHED_EXIT, CAUGHT }
 
 const FLASHBACK_DIR: String = "res://assets/flashbacks"
 const FLASHBACK_PREFETCH_AHEAD: int = 5
+const FLASHBACK_CACHE_MAX: int = 12
 const DEMON_VOICE_STREAM: AudioStream = preload("res://assets/audio/demon voice/demon_voice.wav")
 const FLASHBACK_INTERVAL_SEC: float = 10.0
 const STALKER_CHASE_SPEED: float = 3.25
@@ -28,6 +29,9 @@ const STALKER_CATCH_DIST: float = 1.25
 @onready var panel_5: CSGBox3D = $FluorescentPanels/Panel5
 @onready var exit_area: Area3D = $ExitArea
 @onready var medkit_pickup: Area3D = $MedkitPickup
+@onready var heal_pickup_hall: Area3D = $HealPickupHall
+@onready var heal_pickup_corridor: Area3D = $HealPickupCorridor
+@onready var heal_pickup_north: Area3D = $HealPickupNorth
 @onready var shadow_entity: Node3D = $ShadowEntity
 
 var _stage: BackroomsStage = BackroomsStage.EXPLORING
@@ -36,10 +40,13 @@ var _saw_hall_entity: bool = false
 var _transitioning: bool = false
 var _has_medkit: bool = false
 var _in_medkit_zone: bool = false
+var _heal_pickups: Array[Dictionary] = []
+var _active_heal_pickup: Dictionary = {}
 var _stalker_stun: float = 0.0
 var _shove_cooldown: float = 0.0
 var _flashback_paths: Array[String] = []
 var _flashback_cache: Dictionary = {}
+var _flashback_cache_order: Array[String] = []
 var _flashback_pending: Array[String] = []
 var _flashback_index: int = 0
 var _flashback_cooldown: float = FLASHBACK_INTERVAL_SEC
@@ -66,8 +73,7 @@ func _ready() -> void:
 	player.stepped.connect(_on_player_stepped)
 	_strip_inner_bounds()
 	exit_area.body_entered.connect(_on_exit_entered)
-	medkit_pickup.body_entered.connect(_on_medkit_entered)
-	medkit_pickup.body_exited.connect(_on_medkit_exited)
+	_setup_heal_pickups()
 	hud.menu_requested.connect(_return_to_menu)
 	hud.action_pressed.connect(_on_contextual_action)
 	GameState.settings_changed.connect(_sync_flashback_pixelation)
@@ -86,6 +92,13 @@ func _ready() -> void:
 	hud.auto_glitch_text_enabled = false
 	hud.clear_subtitle()
 	hud.set_hands_mode("walk")
+	if DisplayServer.get_name() != "headless":
+		hud.fade_overlay.modulate.a = 1.0
+		shadow_entity.visible = true
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		shadow_entity.visible = false
 	await hud.fade_from_black(0.75)
 	if is_inside_tree() and _stage == BackroomsStage.EXPLORING:
 		_flashback_cooldown = FLASHBACK_INTERVAL_SEC
@@ -95,8 +108,11 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	if _shove_cooldown > 0.0:
 		_shove_cooldown -= delta
-	if not _has_medkit and medkit_pickup.visible:
-		$MedkitPickup/Visual.rotation.y += delta * 1.6
+	for entry: Dictionary in _heal_pickups:
+		if not bool(entry["collected"]):
+			var vis: Node3D = entry["visual"]
+			if vis != null and vis.visible:
+				vis.rotation.y += delta * 1.6
 	if _stage == BackroomsStage.CAUGHT or _stage == BackroomsStage.REACHED_EXIT:
 		flashback_layer.visible = false
 		return
@@ -144,8 +160,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		if _stage == BackroomsStage.CAUGHT:
 			_retry_backrooms()
-		elif _in_medkit_zone and not _has_medkit:
-			_collect_medkit()
+		elif not _active_heal_pickup.is_empty():
+			_collect_heal_pickup(_active_heal_pickup)
 	elif _stage == BackroomsStage.EXPLORING or _stage == BackroomsStage.FINAL_CHASE:
 		if event.is_action_pressed("shove_dash"):
 			_shove_or_dash()
@@ -158,8 +174,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_contextual_action() -> void:
 	if _stage == BackroomsStage.CAUGHT:
 		_retry_backrooms()
-	elif _in_medkit_zone and not _has_medkit:
-		_collect_medkit()
+	elif not _active_heal_pickup.is_empty():
+		_collect_heal_pickup(_active_heal_pickup)
 
 
 func _on_player_stepped() -> void:
@@ -263,8 +279,12 @@ func _trigger_caught() -> void:
 	maze_walls.visible = false
 	fluorescent_panels.visible = false
 	exit_door.visible = false
-	medkit_pickup.visible = false
-	medkit_pickup.set_deferred("monitoring", false)
+	for entry: Dictionary in _heal_pickups:
+		var area: Area3D = entry["area"]
+		if area != null:
+			area.visible = false
+			area.set_deferred("monitoring", false)
+	_active_heal_pickup = {}
 	shadow_entity.visible = false
 	lights_group.visible = false
 	if world_env.environment != null:
@@ -294,31 +314,71 @@ func _retry_backrooms() -> void:
 	GameState.go_to_scene(GameState.ACT4_BACKROOMS_SCENE, 4)
 
 
+func _setup_heal_pickups() -> void:
+	_heal_pickups = [
+		{"area": medkit_pickup, "visual": medkit_pickup.get_node_or_null("Visual"), "bandages": 1, "splints": 0, "painkillers": 1, "prompt": "[E] RECOGER BOTIQUÍN", "collected": false},
+		{"area": heal_pickup_hall, "visual": heal_pickup_hall.get_node_or_null("Visual"), "bandages": 2, "splints": 0, "painkillers": 0, "prompt": "[E] RECOGER VENDAS", "collected": false},
+		{"area": heal_pickup_corridor, "visual": heal_pickup_corridor.get_node_or_null("Visual"), "bandages": 1, "splints": 1, "painkillers": 1, "prompt": "[E] RECOGER BOTIQUÍN", "collected": false},
+		{"area": heal_pickup_north, "visual": heal_pickup_north.get_node_or_null("Visual"), "bandages": 1, "splints": 0, "painkillers": 1, "prompt": "[E] RECOGER CURA", "collected": false}
+	]
+	for idx: int in _heal_pickups.size():
+		var area: Area3D = _heal_pickups[idx]["area"]
+		if area != null:
+			area.body_entered.connect(_on_heal_pickup_entered.bind(idx))
+			area.body_exited.connect(_on_heal_pickup_exited.bind(idx))
+
+
 func _collect_medkit() -> void:
-	_has_medkit = true
-	medkit_pickup.visible = false
-	medkit_pickup.set_deferred("monitoring", false)
-	hud.hide_action_prompt()
+	if not _heal_pickups.is_empty():
+		_collect_heal_pickup(_heal_pickups[0])
+
+
+func _collect_heal_pickup(entry: Dictionary) -> void:
+	if entry.is_empty() or bool(entry["collected"]):
+		return
+	entry["collected"] = true
+	var area: Area3D = entry["area"]
+	if area == medkit_pickup:
+		_has_medkit = true
+	if area != null:
+		area.visible = false
+		area.set_deferred("monitoring", false)
+	if _active_heal_pickup == entry:
+		_active_heal_pickup = {}
+		_in_medkit_zone = false
+		hud.hide_action_prompt()
 	if GameState.body != null:
-		GameState.body.add_supplies(1, 0, 0)
+		GameState.body.add_supplies(int(entry["bandages"]), int(entry["splints"]), int(entry["painkillers"]))
+		GameState.body.blood = minf(100.0, GameState.body.blood + 8.0)
+		GameState.body.stamina = minf(100.0, GameState.body.stamina + 18.0)
+		GameState.body.pain = maxf(0.0, GameState.body.pain - 8.0)
+		GameState.body.vitals_changed.emit()
+		hud._anatomy_reveal_timer = 1.6
+		hud._refresh_anatomy_ui()
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.play_heal()
 
 
-func _on_medkit_entered(body: Node3D) -> void:
-	if body != player or _has_medkit:
+func _on_heal_pickup_entered(body: Node3D, idx: int) -> void:
+	if body != player or idx < 0 or idx >= _heal_pickups.size():
 		return
-	_in_medkit_zone = true
-	hud.show_action_prompt("[E]")
+	var entry: Dictionary = _heal_pickups[idx]
+	if bool(entry["collected"]):
+		return
+	_active_heal_pickup = entry
+	_in_medkit_zone = (entry["area"] == medkit_pickup)
+	hud.show_action_prompt(str(entry["prompt"]), true)
 
 
-func _on_medkit_exited(body: Node3D) -> void:
-	if body != player:
+func _on_heal_pickup_exited(body: Node3D, idx: int) -> void:
+	if body != player or idx < 0 or idx >= _heal_pickups.size():
 		return
-	_in_medkit_zone = false
-	if _stage != BackroomsStage.CAUGHT:
-		hud.hide_action_prompt()
+	if _active_heal_pickup == _heal_pickups[idx]:
+		_active_heal_pickup = {}
+		_in_medkit_zone = false
+		if _stage != BackroomsStage.CAUGHT:
+			hud.hide_action_prompt()
 
 
 func _shove_or_dash() -> void:
@@ -355,6 +415,7 @@ func _exit_tree() -> void:
 	if flashback_image != null:
 		flashback_image.texture = null
 	_flashback_cache.clear()
+	_flashback_cache_order.clear()
 	_flashback_pending.clear()
 	var sm: Node = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -424,10 +485,23 @@ func _pop_next_flashback_texture() -> Texture2D:
 			# Fallback seguro (en especial en tests headless antes de que termine el hilo).
 			tex = load(path) as Texture2D
 		if tex != null:
-			_flashback_cache[path] = tex
+			_store_flashback_in_cache(path, tex)
 
 	_schedule_flashback_prefetch()
 	return tex
+
+
+func _store_flashback_in_cache(path: String, tex: Texture2D) -> void:
+	if not _flashback_cache.has(path):
+		_flashback_cache_order.append(path)
+	_flashback_cache[path] = tex
+	var max_cached: int = FLASHBACK_CACHE_MAX if GameState.low_spec_mode else 24
+	while _flashback_cache_order.size() > max_cached:
+		var evict_path: String = _flashback_cache_order.pop_front()
+		if flashback_image != null and flashback_image.texture == _flashback_cache.get(evict_path, null):
+			_flashback_cache_order.append(evict_path)
+			break
+		_flashback_cache.erase(evict_path)
 
 
 func _schedule_flashback_prefetch() -> void:
@@ -453,7 +527,7 @@ func _poll_flashback_prefetch() -> void:
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			var tex: Texture2D = ResourceLoader.load_threaded_get(path) as Texture2D
 			if tex != null:
-				_flashback_cache[path] = tex
+				_store_flashback_in_cache(path, tex)
 		elif status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			still_pending.append(path)
 	_flashback_pending = still_pending

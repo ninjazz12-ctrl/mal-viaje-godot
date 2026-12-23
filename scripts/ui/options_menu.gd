@@ -13,6 +13,7 @@ signal closed
 @onready var opt_res: OptionButton = $CenterBox/Margin/VBox/ResRow/ResOption
 @onready var btn_fullscreen: Button = $CenterBox/Margin/VBox/FullscreenRow/FullscreenButton
 @onready var btn_vsync: Button = $CenterBox/Margin/VBox/VsyncRow/VsyncButton
+@onready var btn_low_spec: Button = $CenterBox/Margin/VBox/LowSpecRow/LowSpecButton
 @onready var btn_close: Button = $CenterBox/Margin/VBox/CloseButton
 
 var _syncing: bool = false
@@ -35,6 +36,7 @@ func _ready() -> void:
 	opt_res.item_selected.connect(_on_res_selected)
 	btn_fullscreen.pressed.connect(_on_fullscreen_pressed)
 	btn_vsync.pressed.connect(_on_vsync_pressed)
+	btn_low_spec.pressed.connect(_on_low_spec_pressed)
 	btn_close.pressed.connect(close)
 	_sync_from_state()
 
@@ -71,6 +73,7 @@ func _sync_from_state() -> void:
 	opt_res.disabled = GameState.fullscreen_enabled
 	btn_fullscreen.text = "PANTALLA COMPLETA" if GameState.fullscreen_enabled else "VENTANA"
 	btn_vsync.text = "ACTIVADO" if GameState.vsync_enabled else "DESACTIVADO"
+	btn_low_spec.text = "ACTIVADO" if GameState.low_spec_mode else "DESACTIVADO"
 	_syncing = false
 
 
@@ -134,5 +137,12 @@ func _on_fullscreen_pressed() -> void:
 func _on_vsync_pressed() -> void:
 	GameState.vsync_enabled = not GameState.vsync_enabled
 	GameState.apply_settings(true)
+	GameState.save_settings()
+	_sync_from_state()
+
+
+func _on_low_spec_pressed() -> void:
+	GameState.low_spec_mode = not GameState.low_spec_mode
+	GameState.apply_settings(false)
 	GameState.save_settings()
 	_sync_from_state()

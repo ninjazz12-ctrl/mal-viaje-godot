@@ -61,6 +61,10 @@ func _ready() -> void:
 		"WASD / Flechas: Avanzar hacia el fondo | Ratón: Mirar"
 	)
 	hud.set_subtitle("Patrick", "\"No recuerdo nada de la pelea... ¿por qué estoy yendo hacia el tendedero?\"", true)
+	if DisplayServer.get_name() != "headless":
+		await _prewarm_containment_models()
+		if not is_inside_tree():
+			return
 	await hud.fade_from_black(0.45)
 
 
@@ -361,10 +365,38 @@ func _play_loop_anim(root_n: Node, preferred: String = "") -> void:
 	ap.play(anim_name)
 
 
+func _prewarm_containment_models() -> void:
+	hud.fade_overlay.modulate.a = 1.0
+	var prev_police: bool = ss_police.visible
+	ss_police.visible = true
+	for entry: Dictionary in _shapeshifters:
+		(entry["human"] as Node3D).visible = true
+		(entry["demon"] as Node3D).visible = true
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	ss_police.visible = prev_police
+	for i: int in _shapeshifters.size():
+		_set_shapeshifter_demon(_shapeshifters[i], i == 0)
+
+
+func _set_branch_anim_active(root_n: Node, active: bool) -> void:
+	if root_n == null:
+		return
+	var ap := root_n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap != null:
+		ap.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+
+
 func _set_shapeshifter_demon(entry: Dictionary, show_demon: bool) -> void:
 	entry["is_demon"] = show_demon
-	(entry["human"] as Node3D).visible = not show_demon
-	(entry["demon"] as Node3D).visible = show_demon
+	var root_vis: bool = (entry["root"] as Node3D).visible
+	var human_n := entry["human"] as Node3D
+	var demon_n := entry["demon"] as Node3D
+	human_n.visible = not show_demon
+	demon_n.visible = show_demon
+	_set_branch_anim_active(human_n, root_vis and not show_demon)
+	_set_branch_anim_active(demon_n, root_vis and show_demon)
 	var tag: Node3D = entry["tag"]
 	if tag != null:
 		tag.display_name = str(entry["demon_label"] if show_demon else entry["human_label"])

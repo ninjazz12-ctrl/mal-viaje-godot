@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d5du2cv58bod"
-path="res://.godot/imported/camino_aioria_texture_pbr_20250901_normal2.png-e49fc7731852d8e609b8c30f81a0958b.ctex"
+path.s3tc="res://.godot/imported/camino_aioria_texture_pbr_20250901_normal2.png-e49fc7731852d8e609b8c30f81a0958b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1960e70d992ccda49a4d047d50dc0993"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/3d/environments/camino_aioria_texture_pbr_20250901_normal2.png"
-dest_files=["res://.godot/imported/camino_aioria_texture_pbr_20250901_normal2.png-e49fc7731852d8e609b8c30f81a0958b.ctex"]
+dest_files=["res://.godot/imported/camino_aioria_texture_pbr_20250901_normal2.png-e49fc7731852d8e609b8c30f81a0958b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -42,5 +43,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

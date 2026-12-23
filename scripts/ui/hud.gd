@@ -192,6 +192,7 @@ func _ready() -> void:
 		GameState.body.item_applied.connect(_on_body_item_applied)
 
 	GameState.trip_intensity_changed.connect(_on_trip_intensity_changed)
+	GameState.settings_changed.connect(_on_settings_changed)
 	_on_trip_intensity_changed(GameState.trip_intensity)
 	_refresh_anatomy_ui()
 	_on_target_zone_changed(GameState.body.target_zone if GameState.body != null else BodySystem.TargetZone.TORSO)
@@ -212,6 +213,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if GameState.trip_intensity_changed.is_connected(_on_trip_intensity_changed):
+		GameState.trip_intensity_changed.disconnect(_on_trip_intensity_changed)
+	if GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.disconnect(_on_settings_changed)
 	if GameState.body != null:
 		if GameState.body.vitals_changed.is_connected(_refresh_anatomy_ui):
 			GameState.body.vitals_changed.disconnect(_refresh_anatomy_ui)
@@ -993,9 +998,16 @@ func fade_from_black(duration: float = 0.4) -> void:
 func _on_trip_intensity_changed(intensity: float) -> void:
 	if not is_inside_tree():
 		return
+	if psychosis_overlay != null:
+		# En modo PC baja, evita la copia de pantalla completa del shader cuando no hay viaje activo.
+		psychosis_overlay.visible = (not GameState.low_spec_mode) or (intensity > 0.005)
 	var mat := psychosis_overlay.material as ShaderMaterial
 	if mat != null:
 		mat.set_shader_parameter("trip_intensity", intensity)
+
+
+func _on_settings_changed() -> void:
+	_on_trip_intensity_changed(GameState.trip_intensity)
 
 
 func _update_phone_heading() -> void:

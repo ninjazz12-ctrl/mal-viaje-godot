@@ -7,6 +7,7 @@ extends CanvasLayer
 func apply_pixel_settings(pixel_enabled: bool, vertical_res: float) -> void:
 	if pixel_rect == null:
 		return
+	pixel_rect.visible = pixel_enabled
 	var mat := pixel_rect.material as ShaderMaterial
 	if mat == null:
 		return

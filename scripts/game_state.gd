@@ -156,6 +156,7 @@ var pixel_res_index: int = 1
 var resolution_index: int = 0
 var fullscreen_enabled: bool = false
 var vsync_enabled: bool = true
+var low_spec_mode: bool = true
 
 var _unlocked_endings: Dictionary = {
 	1: false,
@@ -408,6 +409,7 @@ func load_settings() -> void:
 	resolution_index = clampi(int(cfg.get_value("graphics", "resolution_index", 0)), 0, WINDOW_RESOLUTIONS.size() - 1)
 	fullscreen_enabled = bool(cfg.get_value("graphics", "fullscreen_enabled", false))
 	vsync_enabled = bool(cfg.get_value("graphics", "vsync_enabled", true))
+	low_spec_mode = bool(cfg.get_value("graphics", "low_spec_mode", true))
 
 
 func save_settings() -> Error:
@@ -420,6 +422,7 @@ func save_settings() -> Error:
 	cfg.set_value("graphics", "resolution_index", resolution_index)
 	cfg.set_value("graphics", "fullscreen_enabled", fullscreen_enabled)
 	cfg.set_value("graphics", "vsync_enabled", vsync_enabled)
+	cfg.set_value("graphics", "low_spec_mode", low_spec_mode)
 	return cfg.save(SETTINGS_SAVE_PATH)
 
 
@@ -439,6 +442,16 @@ func apply_settings(apply_window: bool = true) -> void:
 	if po != null and po.has_method("apply_pixel_settings"):
 		var preset: Dictionary = PIXEL_RES_PRESETS[clampi(pixel_res_index, 0, PIXEL_RES_PRESETS.size() - 1)]
 		po.apply_pixel_settings(pixel_enabled, float(preset.get("height", 240.0)))
+
+	# Optimización para PCs sin GPU dedicada: reduce carga de relleno 3D y usa LODs más agresivos
+	# sin afectar la nitidez del texto 2D ni del HUD.
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.mesh_lod_threshold = 6.0 if low_spec_mode else 1.5
+		if DisplayServer.get_name() != "headless":
+			vp.scaling_3d_scale = 0.55 if low_spec_mode else 1.0
 
 	if apply_window and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(

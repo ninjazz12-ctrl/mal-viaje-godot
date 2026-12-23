@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4jmmgrke16cy"
-path="res://.godot/imported/weapon boss fight_morningstar_mace_0.jpg-07ef24f607c21652099e5a1bb6b10462.ctex"
+path.s3tc="res://.godot/imported/weapon boss fight_morningstar_mace_0.jpg-07ef24f607c21652099e5a1bb6b10462.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "deccc72a78cafd25ab52aaf28d799d26"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/3d/EYES/ACTO LUEGO DEL HOSPITAL ASSETS 3D/ARMAS/weapon boss fight_morningstar_mace_0.jpg"
-dest_files=["res://.godot/imported/weapon boss fight_morningstar_mace_0.jpg-07ef24f607c21652099e5a1bb6b10462.ctex"]
+dest_files=["res://.godot/imported/weapon boss fight_morningstar_mace_0.jpg-07ef24f607c21652099e5a1bb6b10462.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -42,5 +43,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

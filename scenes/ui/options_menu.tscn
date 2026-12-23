@@ -34,9 +34,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -310.0
-offset_top = -235.0
+offset_top = -260.0
 offset_right = 310.0
-offset_bottom = 235.0
+offset_bottom = 260.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_box")
@@ -192,6 +192,19 @@ size_flags_horizontal = 3
 text = "VSync"
 
 [node name="VsyncButton" type="Button" parent="CenterBox/Margin/VBox/VsyncRow"]
+custom_minimum_size = Vector2(240, 34)
+layout_mode = 2
+text = "ACTIVADO"
+
+[node name="LowSpecRow" type="HBoxContainer" parent="CenterBox/Margin/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterBox/Margin/VBox/LowSpecRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Modo PC Baja (Sin GPU)"
+
+[node name="LowSpecButton" type="Button" parent="CenterBox/Margin/VBox/LowSpecRow"]
 custom_minimum_size = Vector2(240, 34)
 layout_mode = 2
 text = "ACTIVADO"

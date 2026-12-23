@@ -159,13 +159,17 @@ func _test_pixel_overlay() -> void:
 		prev_cfg.load(gs.SETTINGS_SAVE_PATH)
 	var prev_px: bool = gs.pixel_enabled
 	var prev_px_idx: int = gs.pixel_res_index
+	var prev_low: bool = gs.low_spec_mode
 	gs.pixel_enabled = false
 	gs.pixel_res_index = 2
+	gs.low_spec_mode = true
 	gs.apply_settings(false)
-	assert(mat.get_shader_parameter("enabled") == false, "Options/GameState debe poder desactivar pixelado")
+	assert(mat.get_shader_parameter("enabled") == false and not rect.visible, "Options/GameState debe poder desactivar pixelado y ocultar PixelRect")
 	assert(is_equal_approx(float(mat.get_shader_parameter("target_vertical_res")), 360.0), "Nivel pixelado debe actualizar shader")
+	assert(root.mesh_lod_threshold >= 5.0, "Modo PC Baja debe subir mesh_lod_threshold para reducir polígonos")
 	gs.pixel_enabled = prev_px
 	gs.pixel_res_index = prev_px_idx
+	gs.low_spec_mode = prev_low
 	gs.apply_settings(false)
 	if had_cfg:
 		prev_cfg.save(gs.SETTINGS_SAVE_PATH)
@@ -644,6 +648,10 @@ func _test_act1_flow() -> void:
 	var hit_left: Dictionary = space_br.intersect_ray(q_left)
 	assert(hit_left.is_empty() or float((hit_left["position"] as Vector3).x) < -19.0, "No debe haber pared invisible a la izquierda en x=-18")
 	assert(backrooms._flashback_paths.size() == 61, "Debe descubrir los 61 flashbacks en assets/flashbacks (hay %d)" % backrooms._flashback_paths.size())
+	assert(backrooms._heal_pickups.size() == 4, "Backrooms debe tener 4 curas recogibles distribuidas por los pasillos")
+	var pre_bandages: int = gs.body.bandages
+	backrooms._collect_heal_pickup(backrooms._heal_pickups[1])
+	assert(gs.body.bandages > pre_bandages and not backrooms.heal_pickup_hall.visible, "Recoger una cura en Backrooms debe sumar insumos y ocultar el botiquín")
 	assert(backrooms.flashback_layer.layer > backrooms.hud.layer, "FlashbackLayer debe renderizarse por encima del HUD")
 	assert(not backrooms.hud.auto_glitch_text_enabled and not backrooms.hud.subtitle_panel.visible, "Backrooms no debe mostrar texto ni subtítulos")
 	backrooms._queue_flashback_burst(1, 0.55, 0.55, 0.7)

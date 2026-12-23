@@ -183,7 +183,81 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
 size = Vector3(0.24, 0.04, 0.08)
 material = SubResource("StandardMaterial3D_exit_sign")
 
+[node name="CrossV" type="CSGBox3D" parent="MedkitPickup/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+size = Vector3(0.08, 0.04, 0.24)
+material = SubResource("StandardMaterial3D_exit_sign")
+
 [node name="CollisionShape3D" type="CollisionShape3D" parent="MedkitPickup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("BoxShape3D_medkit")
+
+[node name="HealPickupHall" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0.3, 12.0)
+
+[node name="Visual" type="Node3D" parent="HealPickupHall"]
+
+[node name="Box" type="CSGBox3D" parent="HealPickupHall/Visual"]
+size = Vector3(0.44, 0.26, 0.34)
+material = SubResource("StandardMaterial3D_medkit_box")
+
+[node name="Cross" type="CSGBox3D" parent="HealPickupHall/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(0.22, 0.04, 0.08)
+material = SubResource("StandardMaterial3D_exit_sign")
+
+[node name="CrossV" type="CSGBox3D" parent="HealPickupHall/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(0.08, 0.04, 0.22)
+material = SubResource("StandardMaterial3D_exit_sign")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HealPickupHall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("BoxShape3D_medkit")
+
+[node name="HealPickupCorridor" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.0, 0.3, -12.0)
+
+[node name="Visual" type="Node3D" parent="HealPickupCorridor"]
+
+[node name="Box" type="CSGBox3D" parent="HealPickupCorridor/Visual"]
+size = Vector3(0.46, 0.28, 0.36)
+material = SubResource("StandardMaterial3D_medkit_box")
+
+[node name="Cross" type="CSGBox3D" parent="HealPickupCorridor/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+size = Vector3(0.24, 0.04, 0.08)
+material = SubResource("StandardMaterial3D_exit_sign")
+
+[node name="CrossV" type="CSGBox3D" parent="HealPickupCorridor/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+size = Vector3(0.08, 0.04, 0.24)
+material = SubResource("StandardMaterial3D_exit_sign")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HealPickupCorridor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("BoxShape3D_medkit")
+
+[node name="HealPickupNorth" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0, 0.3, -24.0)
+
+[node name="Visual" type="Node3D" parent="HealPickupNorth"]
+
+[node name="Box" type="CSGBox3D" parent="HealPickupNorth/Visual"]
+size = Vector3(0.44, 0.26, 0.34)
+material = SubResource("StandardMaterial3D_medkit_box")
+
+[node name="Cross" type="CSGBox3D" parent="HealPickupNorth/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(0.22, 0.04, 0.08)
+material = SubResource("StandardMaterial3D_exit_sign")
+
+[node name="CrossV" type="CSGBox3D" parent="HealPickupNorth/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(0.08, 0.04, 0.22)
+material = SubResource("StandardMaterial3D_exit_sign")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HealPickupNorth"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
 shape = SubResource("BoxShape3D_medkit")
 

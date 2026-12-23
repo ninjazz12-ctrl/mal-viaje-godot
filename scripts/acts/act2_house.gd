@@ -105,6 +105,10 @@ var _showing_demon: bool = false
 var _angela_aura_particles: CPUParticles3D
 var _aioria_blood_particles: CPUParticles3D
 var _saw_aioria_blood: bool = false
+var _shared_blood_mesh: BoxMesh
+var _shared_spot_mat: StandardMaterial3D
+var _blood_spots: Array[MeshInstance3D] = []
+var _voice_distort_timer: float = 0.0
 
 # Llamadas a la policía y salida de Aioria tras la 2da dosis
 var _aioria_vanished: bool = false
@@ -147,6 +151,9 @@ func _ready() -> void:
 	_start_loop_anim(aioria_demon_form)
 	_start_loop_anim(justin_human_form, "Idle")
 	_start_loop_anim(justin_demon_form, "idle")
+	_set_branch_anims_active(angela_demon_form, false)
+	_set_branch_anims_active(aioria_demon_form, false)
+	_set_branch_anims_active(justin_demon_form, false)
 
 	hud.menu_requested.connect(_return_to_menu)
 	hud.action_pressed.connect(_on_contextual_action)
@@ -166,6 +173,11 @@ func _ready() -> void:
 	var intro_line: String = "\"¡¿Trajiste las 3 pizzas enteras?! Qué locura. Pasen, estuvimos un buen rato hablando aquí. Tenemos los cuadros de LSD.\"" if GameState.pizzas_carried >= 3 else "\"Estuvieron aquí un rato ya... tengan, los cuadros de LSD.\""
 	hud.set_subtitle("Aioria Mujer", intro_line)
 	hud.show_action_prompt("[E] TOMAR 1RA DOSIS DE LSD")
+
+	if DisplayServer.get_name() != "headless":
+		await _prewarm_hidden_assets()
+		if not is_inside_tree():
+			return
 
 	await hud.fade_from_black(0.65)
 
@@ -229,11 +241,28 @@ func _make_npc_state(body: CharacterBody3D, npc_name: String, role: String, spee
 
 
 func _setup_morph_and_hallucination_fx() -> void:
+	var low_spec: bool = GameState.low_spec_mode
+	# Materiales/mallas compartidas para sangre al golpear (evita compilar shaders nuevos en mitad de la pelea).
+	_shared_blood_mesh = BoxMesh.new()
+	_shared_blood_mesh.size = Vector3(0.045, 0.045, 0.045)
+	var shared_blood_mat := StandardMaterial3D.new()
+	shared_blood_mat.albedo_color = Color(0.76, 0.02, 0.04, 1.0)
+	shared_blood_mat.roughness = 0.25
+	shared_blood_mat.emission_enabled = true
+	shared_blood_mat.emission = Color(0.28, 0.0, 0.01, 1.0)
+	shared_blood_mat.emission_energy_multiplier = 0.45
+	_shared_blood_mesh.material = shared_blood_mat
+
+	_shared_spot_mat = StandardMaterial3D.new()
+	_shared_spot_mat.albedo_color = Color(0.45, 0.015, 0.025, 0.92)
+	_shared_spot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shared_spot_mat.roughness = 0.2
+
 	# Auras oscuras alrededor de Angela al empezar a verla maliciosa/cambiaformas.
 	_angela_aura_particles = CPUParticles3D.new()
 	_angela_aura_particles.name = "DarkAuraFX"
 	_angela_aura_particles.emitting = false
-	_angela_aura_particles.amount = 26
+	_angela_aura_particles.amount = 12 if low_spec else 24
 	_angela_aura_particles.lifetime = 1.25
 	_angela_aura_particles.randomness = 0.5
 	_angela_aura_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -260,7 +289,7 @@ func _setup_morph_and_hallucination_fx() -> void:
 	_aioria_blood_particles = CPUParticles3D.new()
 	_aioria_blood_particles.name = "AioriaBloodDrips"
 	_aioria_blood_particles.emitting = false
-	_aioria_blood_particles.amount = 22
+	_aioria_blood_particles.amount = 10 if low_spec else 20
 	_aioria_blood_particles.lifetime = 0.85
 	_aioria_blood_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_aioria_blood_particles.emission_box_extents = Vector3(0.085, 0.035, 0.015)
@@ -280,6 +309,46 @@ func _setup_morph_and_hallucination_fx() -> void:
 	_aioria_blood_particles.mesh = drip_mesh
 	_aioria_blood_particles.position = Vector3(0.0, 1.48, 0.108)
 	aioria_human_form.add_child(_aioria_blood_particles)
+
+
+func _prewarm_hidden_assets() -> void:
+	# Pre-calienta los 3 modelos demoníacos, overlays y partículas detrás del telón negro/carga
+	# para evitar congelamientos por compilación de shaders en PCs sin GPU al tomar el 2do LSD.
+	hud.fade_overlay.modulate.a = 1.0
+	angela_demon_form.visible = true
+	aioria_demon_form.visible = true
+	justin_demon_form.visible = true
+	aioria_blood_overlay.visible = true
+	aioria_phone_prop.visible = true
+	justin_phone_prop.visible = true
+	phone_3d.visible = true
+	if _angela_aura_particles != null:
+		_angela_aura_particles.emitting = true
+	if _aioria_blood_particles != null:
+		_aioria_blood_particles.emitting = true
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	angela_demon_form.visible = false
+	aioria_demon_form.visible = false
+	justin_demon_form.visible = false
+	aioria_blood_overlay.visible = false
+	aioria_phone_prop.visible = false
+	justin_phone_prop.visible = false
+	phone_3d.visible = false
+	if _angela_aura_particles != null:
+		_angela_aura_particles.emitting = false
+	if _aioria_blood_particles != null:
+		_aioria_blood_particles.emitting = false
+
+
+func _set_branch_anims_active(root_node: Node, active: bool) -> void:
+	if root_node == null:
+		return
+	var ap := root_node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		return
+	ap.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 
 
 func _start_loop_anim(root_node: Node, preferred_anim: String = "") -> void:
@@ -314,11 +383,14 @@ func _process(delta: float) -> void:
 		player.set_camera_fov(68.0 + sin(_elapsed * 3.8) * 7.5 * _trip)
 
 		_second_voice_elapsed += delta
-		var sm: Node = get_node_or_null("/root/SoundManager")
-		if sm != null:
-			var voice_len: float = maxf(SECOND_LSD_VOICE.get_length() + 12.0, 14.0)
-			var distort_prog: float = clampf(_second_voice_elapsed / voice_len, 0.0, 1.0)
-			sm.set_voice_distortion(distort_prog, _elapsed * 14.0)
+		_voice_distort_timer -= delta
+		if _voice_distort_timer <= 0.0:
+			_voice_distort_timer = 0.06
+			var sm: Node = get_node_or_null("/root/SoundManager")
+			if sm != null:
+				var voice_len: float = maxf(SECOND_LSD_VOICE.get_length() + 12.0, 14.0)
+				var distort_prog: float = clampf(_second_voice_elapsed / voice_len, 0.0, 1.0)
+				sm.set_voice_distortion(distort_prog, _elapsed * 14.0)
 
 		_update_progressive_transformation(delta)
 		_check_aioria_gaze()
@@ -385,6 +457,8 @@ func _set_angela_demon_visible(show_demon: bool) -> void:
 func _apply_shapeshift_form(human_n: Node3D, demon_n: Node3D, tag_n: Node3D, show_demon: bool, base_name: String, mid_name: String, full_name: String, tag_col: Color) -> void:
 	human_n.visible = not show_demon
 	demon_n.visible = show_demon
+	_set_branch_anims_active(human_n, not show_demon)
+	_set_branch_anims_active(demon_n, show_demon)
 	if tag_n == null:
 		return
 	if _morph_level >= 0.75:
@@ -1156,21 +1230,11 @@ func _spawn_blood_particles(world_pos: Vector3, surface_normal: Vector3, punch_d
 	_blood_bursts_spawned += 1
 	var particles := CPUParticles3D.new()
 	particles.one_shot = true
-	particles.amount = amount
+	particles.amount = maxi(6, int(round(float(amount) * 0.55))) if GameState.low_spec_mode else amount
 	particles.lifetime = 0.72
 	particles.explosiveness = 0.92
 	particles.randomness = 0.45
-
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.045, 0.045, 0.045)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.76, 0.02, 0.04, 1.0)
-	mat.roughness = 0.25
-	mat.emission_enabled = true
-	mat.emission = Color(0.28, 0.0, 0.01, 1.0)
-	mat.emission_energy_multiplier = 0.45
-	mesh.material = mat
-	particles.mesh = mesh
+	particles.mesh = _shared_blood_mesh
 
 	var spray_dir: Vector3 = (surface_normal * 0.65 + punch_dir * 0.75 + Vector3(0.0, 0.55, 0.0)).normalized()
 	particles.direction = spray_dir
@@ -1188,19 +1252,20 @@ func _spawn_blood_particles(world_pos: Vector3, surface_normal: Vector3, punch_d
 
 
 func _spawn_floor_blood_spot(world_xz: Vector3, radius: float) -> void:
+	while _blood_spots.size() >= 10:
+		var oldest: MeshInstance3D = _blood_spots.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
 	var spot := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = radius
 	cyl.bottom_radius = radius * 1.15
 	cyl.height = 0.008
-	cyl.radial_segments = 10
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.015, 0.025, 0.92)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.2
-	cyl.material = mat
+	cyl.radial_segments = 8
+	cyl.material = _shared_spot_mat
 	spot.mesh = cyl
 	effects_container.add_child(spot)
+	_blood_spots.append(spot)
 	spot.global_position = Vector3(
 		clampf(world_xz.x, -4.1, 4.1),
 		0.006,
