@@ -29,6 +29,8 @@ var _flash_timer: float = 0.0
 var _exit_opened: bool = false
 var _in_exit_zone: bool = false
 var _transitioning: bool = false
+var _credits_layer: CanvasLayer
+var _credits_label: Label
 var _rng := RandomNumberGenerator.new()
 
 
@@ -213,9 +215,48 @@ func _trigger_escaped() -> void:
 		world_env.environment.ambient_light_energy = 0.0
 		world_env.environment.fog_enabled = false
 	hud.fade_overlay.modulate.a = 0.0
-	hud.set_subtitle("FINAL 3/6 — TODO ES IA", "Saliste del cuarto vacío. 2, 2, 2... 3, 3, 3... Nada era real.", true)
+	hud.clear_subtitle()
+	_show_final_credits()
 	hud.show_action_prompt("[E] VOLVER AL MENÚ PRINCIPAL", true)
 	_transitioning = false
+
+
+func _show_final_credits() -> void:
+	if _credits_layer != null and is_instance_valid(_credits_layer):
+		_credits_layer.queue_free()
+	_credits_layer = CanvasLayer.new()
+	_credits_layer.name = "CreditsLayer"
+	_credits_layer.layer = 9
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.color = Color(0.0, 0.0, 0.0, 1.0)
+	_credits_layer.add_child(bg)
+
+	_credits_label = Label.new()
+	_credits_label.name = "CreditsText"
+	_credits_label.text = "Basado en hechos reales"
+	_credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_credits_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_credits_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_credits_label.anchor_left = 0.0
+	_credits_label.anchor_right = 1.0
+	_credits_label.anchor_top = 0.5
+	_credits_label.anchor_bottom = 0.5
+	_credits_label.offset_top = 130.0
+	_credits_label.offset_bottom = 210.0
+	_credits_label.add_theme_font_size_override("font_size", 34)
+	_credits_label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95, 1.0))
+	_credits_label.modulate.a = 0.0
+	_credits_layer.add_child(_credits_label)
+	add_child(_credits_layer)
+
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_credits_label, "modulate:a", 1.0, 1.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_credits_label, "offset_top", -40.0, 3.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(_credits_label, "offset_bottom", 40.0, 3.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func _return_to_menu() -> void:

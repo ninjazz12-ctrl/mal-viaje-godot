@@ -801,6 +801,7 @@ func _test_act1_flow() -> void:
 	final_room._trigger_escaped()
 	await create_timer(0.95).timeout
 	assert(gs.is_ending_unlocked(3) and final_room.hud.action_button.visible and final_room.hud.fade_overlay.modulate.a < 0.05, "Escapar del Acto 8 debe desbloquear Final 3 con el botón visible")
+	assert(final_room._credits_layer != null and final_room._credits_layer.visible and final_room._credits_label.text == "Basado en hechos reales", "Al final del juego deben mostrarse los créditos con 'Basado en hechos reales'")
 	final_room.queue_free()
 
 	gs._unlocked_endings[1] = prev_end1
